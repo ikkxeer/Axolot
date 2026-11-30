@@ -235,8 +235,8 @@ function Settings() {
     }
     set((o) => ({ ...o, [k]: v }))
     if (k === 'look') scene.lookAtCursor = v
-    if (k === 'party') gsap.to(scene, { party: v ? 1 : 0, duration: 0.6 })
-    if (k === 'turbo') gsap.to(scene, { turbo: v ? 1 : 0, duration: 0.8 })
+    if (k === 'party') { gsap.to(scene, { party: v ? 1 : 0, duration: 0.6 }); if (v) scene.poke++ }
+    if (k === 'turbo') { gsap.to(scene, { turbo: v ? 1 : 0, duration: 0.8 }); if (v) scene.poke++ }
   }
   const rows: { k: keyof typeof s; t: string; p: string }[] = [
     { k: 'look', t: 'Seguir el cursor', p: 'Gira la cabeza hacia tu puntero.' },

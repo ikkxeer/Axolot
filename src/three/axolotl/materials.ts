@@ -44,25 +44,33 @@ mat3 rY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,
 mat3 rZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
 mat3 rX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 
-// cabeza + columna: la onda nace detrás del cuello y crece hacia la cola
+// cabeza + columna: onda sinuosa horizontal (en S) que recorre todo el cuerpo hasta la cola
 vec3 axoSpine(vec3 p, inout vec3 n){
   float hw = aAnim.x;
-  float yaw = uHeadYaw - 0.67 * uPortrait + sin(uSwimPhase + 1.3) * 0.07 * uSwim;
-  mat3 H = rY(yaw * hw) * rZ((0.12 + 0.095 * uPortrait + uHeadPitch + sin(uTime * 0.9) * 0.025) * hw) * rX(uHeadRoll * hw);
+  float swimWave = sin(uSwimPhase + 1.15);
+  float yaw = uHeadYaw - 0.67 * uPortrait + swimWave * 0.12 * uSwim;
+  float pitch = (0.10 + 0.095 * uPortrait + uHeadPitch + sin(uTime * 0.9) * 0.025);
+  float roll = uHeadRoll + sin(uSwimPhase + 0.7) * 0.045 * uSwim;
+  mat3 H = rY(yaw * hw) * rZ(pitch * hw) * rX(roll * hw);
   vec3 piv = vec3(0.24, 0.0, 0.0);
   p = piv + H * (p - piv); n = H * n;
 
   float x = p.x;
-  float body = 1.0 - smoothstep(-1.87, 0.43, x);
-  float k = 3.0;
+  float body = 1.0 - smoothstep(-1.87, 0.62, x);
+  float k = 2.65;
   float ph = x * k - uSwimPhase;
-  float amp = (0.012 + 0.145 * body * body) * uSwim;
-  float behind = max(0.24 - x, 0.0);
-  float lat = sin(ph) * amp + uBend * behind * behind * 0.085;
-  float dlat = cos(ph) * amp * k - uBend * behind * 0.17;
+  float amp = (0.022 + 0.25 * pow(body, 1.55)) * uSwim;
+  float behind = max(0.32 - x, 0.0);
+  float lat = sin(ph) * amp + uBend * behind * behind * 0.115;
+  float dlat = cos(ph) * amp * k - uBend * behind * 0.23;
   p.z += lat;
   n = normalize(vec3(n.x - dlat * n.z, n.y, n.z));
-  p.y += sin(x * 2.2 - uSwimPhase * 0.8) * 0.02 * body * uSwim;
+  // flotación vertical muy sutil (el nado real del ajolote es lateral, no arriba-abajo)
+  p.y += sin(x * 1.8 - uTime * 1.5) * 0.014 * body;
+  float twist = sin(uSwimPhase - x * 0.9) * 0.055 * body * uSwim;
+  mat3 Rtwist = rX(twist);
+  p.yz = (Rtwist * vec3(0.0, p.y, p.z)).yz;
+  n = normalize(Rtwist * n);
   return p;
 }
 `
@@ -78,20 +86,20 @@ vec3 axoLegs(vec3 p, inout vec3 n){
   float front = aAnim.w;
   float ph = uSwimPhase * 0.55 + aAnim.z;
   float idle = 1.0 - uTuck;
-  // hombro: remo cuando pasea, plegado hacia atrás cuando nada rápido
-  float lift = (max(0.0, cos(ph)) * 0.3 * uPaddle) * idle + 0.32 * uTuck;
-  mat3 R1 = rY(-0.27 * uPortrait * front + sin(ph) * 0.42 * uPaddle * idle * side - side * mix(0.75, 0.95, front) * uTuck) * rX(-lift * side);
+  // hombro: remo amplio y fluido al nadar despacio, plegado hidrodinámico al acelerar
+  float lift = (max(0.0, cos(ph)) * 0.42 * uPaddle + sin(ph * 0.5) * 0.08) * idle + 0.38 * uTuck;
+  mat3 R1 = rY(-0.24 * uPortrait * front + sin(ph) * 0.58 * uPaddle * idle * side - side * mix(0.82, 1.05, front) * uTuck) * rX(-lift * side);
   vec3 q = aPivot + R1 * (p - aPivot);
   vec3 qn = R1 * n;
   // codo: se dobla con el paso y se estira al plegarse
   vec3 e = aPivot + R1 * (aLeg2.xyz - aPivot);
-  float bend = (0.28 + 0.22 * sin(ph + 1.4)) * uPaddle * idle;
-  mat3 R2 = rY(-side * bend) * rX(side * 0.15 * uTuck);
+  float bend = (0.34 + 0.30 * sin(ph + 1.35)) * uPaddle * idle;
+  mat3 R2 = rY(-side * bend) * rX(side * 0.18 * uTuck);
   q = mix(q, e + R2 * (q - e), aLeg2.w);
   qn = mix(qn, R2 * qn, aLeg2.w);
-  // dedos: se abren y se encogen
+  // dedos: se abren y acompañan el empuje del agua
   vec3 w = e + R2 * ((aPivot + R1 * (aLeg3.xyz - aPivot)) - e);
-  float curl = sin(ph * 2.0 + 0.6) * 0.18 * uPaddle * idle + 0.35 * uTuck;
+  float curl = sin(ph * 2.0 + 0.5) * 0.26 * uPaddle * idle + 0.40 * uTuck;
   mat3 R3 = rZ(-curl) ;
   q = mix(q, w + R3 * (q - w), aLeg3.w);
   qn = mix(qn, R3 * qn, aLeg3.w);
@@ -240,22 +248,22 @@ function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(m
       pre = `
         float gt = aGill.x;
         float tip = aGill.w;
-        float fl = sin(uTime * (2.1 + tip * 1.3) + aGill.y + gt * 3.0);
-        float fl2 = sin(uTime * 3.7 + aGill.y * 1.7 + gt * 5.0);
-        float breathe = 0.5 + 0.5 * sin(uTime * 0.85 + aGill.z);
-        float open = uGillFlare + breathe * 0.35;
-        axoP += vec3(-0.012, 0.024, 0.02 * aGill.z) * fl * gt * (1.0 + uGillFlare);
-        axoP += vec3(0.006, 0.0, 0.01 * aGill.z) * fl2 * tip * gt;
-        axoP += vec3(0.0, 0.035, 0.06 * aGill.z) * open * gt;
-        axoP.z -= uHeadVel * 0.09 * gt * gt;`
+        float fl = sin(uTime * (2.5 + tip * 1.5) + aGill.y + gt * 3.4);
+        float fl2 = sin(uTime * 4.2 + aGill.y * 1.7 + gt * 5.2);
+        float breathe = 0.5 + 0.5 * sin(uTime * 1.15 + aGill.z * 0.8);
+        float open = uGillFlare + breathe * 0.42;
+        axoP += vec3(-0.020, 0.036, 0.030 * aGill.z) * fl * gt * (1.0 + uGillFlare * 0.9);
+        axoP += vec3(0.010, 0.006, 0.016 * aGill.z) * fl2 * tip * gt;
+        axoP += vec3(-0.018 * uSwim, 0.044, 0.072 * aGill.z) * open * gt;
+        axoP.z -= uHeadVel * 0.13 * gt * gt;`
       post = 'vGill = aGill;'
     } else if (kind === 'fin') {
       head = 'attribute vec2 aFin; varying vec2 vFin;'
       pre = `
-        float fw = pow(aFin.x, 1.4);
-        axoP.z += sin(axoP.x * 13.0 - uTime * 4.6 + axoP.y * 6.0) * 0.02 * fw;
-        axoP.z += sin(axoP.x * 5.0 - uSwimPhase * 1.2) * 0.012 * fw * uSwim;
-        axoP.y += sin(axoP.x * 9.0 - uTime * 3.0) * 0.006 * fw;`
+        float fw = pow(aFin.x, 1.35);
+        axoP.z += sin(axoP.x * 11.5 - uTime * 5.2 + axoP.y * 5.5) * 0.038 * fw;
+        axoP.z += sin(axoP.x * 4.8 - uSwimPhase * 1.15 - 0.6) * 0.034 * fw * uSwim;
+        axoP.y += sin(axoP.x * 8.0 - uTime * 3.4) * 0.014 * fw;`
       post = 'vFin = aFin;'
     } else {
       head = 'attribute vec3 aCenter; varying vec3 vEyeL; varying vec3 vEyeF;'

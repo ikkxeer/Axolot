@@ -50,6 +50,57 @@ export function initExperience(world: World, reduced: boolean): Experience {
   document.addEventListener('click', onGoto)
   cleanups.push(() => document.removeEventListener('click', onGoto))
 
+  // onda acuática al pulsar botones o interruptores
+  const spawnRipple = (x: number, y: number) => {
+    if (reduced) return
+    const ring = document.createElement('i')
+    ring.className = 'water-ripple'
+    ring.style.left = `${x}px`
+    ring.style.top = `${y}px`
+    document.body.appendChild(ring)
+    ring.addEventListener('animationend', () => ring.remove(), { once: true })
+  }
+  const onRipple = (e: MouseEvent) => {
+    const t = (e.target as HTMLElement).closest('.btn, .mb-cta, .switch, .chip, .win-skins button, .pond-skins button')
+    if (t) spawnRipple(e.clientX, e.clientY)
+  }
+  document.addEventListener('click', onRipple)
+  cleanups.push(() => document.removeEventListener('click', onRipple))
+
+  // inclinación 3D sutil con brillo en tarjetas flotantes (solo escritorio)
+  if (!mobile && !reduced) {
+    const cards = gsap.utils.toArray<HTMLElement>('.spec, .facts, .settings-win, .pond')
+    const tiltCleanups: (() => void)[] = []
+    cards.forEach((card) => {
+      const onMove = (e: PointerEvent) => {
+        const r = card.getBoundingClientRect()
+        const px = (e.clientX - r.left) / r.width
+        const py = (e.clientY - r.top) / r.height
+        card.style.setProperty('--gx', `${px * 100}%`)
+        card.style.setProperty('--gy', `${py * 100}%`)
+        gsap.to(card, {
+          rotateX: (0.5 - py) * 7,
+          rotateY: (px - 0.5) * 8,
+          transformPerspective: 900,
+          duration: 0.35,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        })
+      }
+      const onLeave = () => {
+        gsap.to(card, { rotateX: 0, rotateY: 0, duration: 0.55, ease: 'power3.out', overwrite: 'auto' })
+      }
+      card.classList.add('tilt-card')
+      card.addEventListener('pointermove', onMove, { passive: true })
+      card.addEventListener('pointerleave', onLeave)
+      tiltCleanups.push(() => {
+        card.removeEventListener('pointermove', onMove)
+        card.removeEventListener('pointerleave', onLeave)
+      })
+    })
+    cleanups.push(() => tiltCleanups.forEach((f) => f()))
+  }
+
   const ctx = gsap.context(() => {
     scene.colA = bg('pink'); scene.colB = bg('pink'); scene.ink = 0
     Object.assign(scene.pose, POSES.inicio)
@@ -103,25 +154,37 @@ export function initExperience(world: World, reduced: boolean): Experience {
           id: 'at-' + id, trigger: sec, start: 'top 90%', end: 'top 10%',
           onUpdate: (self) => {
             const p = self.progress
+            const sp = smooth(p)
+            const arc = Math.sin(p * Math.PI)
             scene.colA = bg(from); scene.colB = bg(to)
             scene.ink = hold(p, 0.06, 0.94)
             scene.origin = ORIGINS[i % ORIGINS.length]
-            mixPose(p0, p1, smooth(p))
-            if (id === 'pixel') scene.orbit = SPOT_ORBIT[SPOT_ORBIT.length - 1] * (1 - smooth(p))
-            if (id === 'juega') {
-              scene.hide = smooth(p); scene.pixelFade = 1 - smooth(p)
+            mixPose(p0, p1, sp)
+            // arco de nado 3D entre capítulos: se acerca, gira el hocico y da un coletazo
+            if (!reduced) {
+              scene.pose.z += arc * (mobile ? 0.45 : 0.78)
+              scene.pose.ry += arc * (i % 2 ? 0.36 : -0.36)
+              scene.pose.energy = Math.min(1, scene.pose.energy + arc * 0.55)
             }
-            if (id === 'sabores') scene.hide = 1 - smooth(p)
+            if (id === 'pixel') scene.orbit = SPOT_ORBIT[SPOT_ORBIT.length - 1] * (1 - sp)
+            if (id === 'juega') {
+              scene.hide = sp; scene.pixelFade = 1 - sp
+            }
+            if (id === 'sabores') scene.hide = 1 - sp
             setLabel(p > 0.5 ? i : i - 1)
           },
         })
       }
       sec.querySelectorAll('[data-split="lines"]').forEach((el) => {
         const s = split(el, 'lines', 'lines')
-        gsap.from(s.lines, { yPercent: 110, duration: 1.2, ease: EASE.silk, stagger: 0.09, scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' } })
+        gsap.from(s.lines, { yPercent: 110, rotateZ: 1.5, duration: 1.15, ease: EASE.silk, stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' } })
+      })
+      sec.querySelectorAll('.pill').forEach((el) => {
+        if (i === 0) return
+        gsap.from(el, { y: 18, scale: 0.92, autoAlpha: 0, duration: 0.8, ease: 'back.out(1.6)', scrollTrigger: { trigger: sec, start: 'top 80%', toggleActions: 'play none none reverse' } })
       })
       sec.querySelectorAll('[data-rise]').forEach((el) => {
-        gsap.from(el, { y: 90, autoAlpha: 0, duration: 1.3, ease: EASE.silk, scrollTrigger: { trigger: sec, start: 'top 60%', toggleActions: 'play none none reverse' } })
+        gsap.from(el, { y: 72, scale: 0.94, rotateX: 8, transformPerspective: 1000, autoAlpha: 0, duration: 1.25, ease: EASE.silk, scrollTrigger: { trigger: sec, start: 'top 64%', toggleActions: 'play none none reverse' } })
       })
       return sec
     }
@@ -268,13 +331,14 @@ export function initExperience(world: World, reduced: boolean): Experience {
     // ───────── 04 JUEGA ─────────
     chapter('juega')
 
-    // ───────── 05 SABORES: scroll horizontal ─────────
+    // ───────── 05 SABORES: scroll horizontal con coreografía por piel ─────────
     {
       const sec = chapter('sabores')
       const track = sec.querySelector<HTMLElement>('[data-skins-track]')!
       const barEl = sec.querySelector<HTMLElement>('[data-skins-bar]')
-      const count = sec.querySelector('[data-skin-count]')
+      const count = sec.querySelector<HTMLElement>('[data-skin-count]')
       const panels = gsap.utils.toArray<HTMLElement>('.flavor', sec)
+      let shownIdx = 0
       const tween = gsap.to(track, {
         x: () => -(track.scrollWidth - window.innerWidth), ease: 'none',
         scrollTrigger: {
@@ -288,16 +352,39 @@ export function initExperience(world: World, reduced: boolean): Experience {
             scene.origin = [1.3, i % 2 ? 0.9 : -0.9]
             scene.skinPos = i + e
             scene.turn = self.progress * Math.PI * 2
-            if (barEl) barEl.style.transform = `scaleX(${self.progress})`
-            if (count) count.textContent = '0' + (Math.round(i + e) + 1)
+            const activeIdx = Math.round(i + e)
+            if (barEl) {
+              barEl.style.transform = `scaleX(${self.progress})`
+              barEl.style.background = SKINS[activeIdx].gill
+            }
+            if (count && activeIdx !== shownIdx) {
+              shownIdx = activeIdx
+              count.textContent = '0' + (activeIdx + 1)
+              gsap.fromTo(count, { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.45, ease: 'back.out(1.8)', overwrite: true })
+            }
           },
-          onLeaveBack: () => { scene.skinPos = 0; scene.turn = 0 },
+          onLeaveBack: () => { scene.skinPos = 0; scene.turn = 0; shownIdx = 0; if (count) count.textContent = '01' },
         },
       })
-      panels.forEach((p) => {
-        const name = split(p.querySelector('.flavor-name')!, 'lines,chars', 'lines')
-        gsap.from(name.chars, { yPercent: 110, duration: 1.1, ease: EASE.silk, stagger: 0.04, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 70%', toggleActions: 'play none none reverse' } })
-        gsap.from(p.querySelector('.facts'), { y: 60, autoAlpha: 0, duration: 1.1, ease: EASE.silk, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 55%', toggleActions: 'play none none reverse' } })
+      panels.forEach((p, idx) => {
+        const nameEl = p.querySelector<HTMLElement>('.flavor-name')!
+        const kickerEl = p.querySelector<HTMLElement>('.flavor-kicker')!
+        const factsEl = p.querySelector<HTMLElement>('.facts')!
+        const rows = factsEl.querySelectorAll('.facts-row')
+        const swatches = factsEl.querySelectorAll('.swatches i')
+        const name = split(nameEl, 'lines,chars', 'lines')
+        const trig = (start: string) => ({ trigger: p, containerAnimation: tween, start, toggleActions: 'play none none reverse' as const })
+        if (idx > 0) {
+          gsap.from(kickerEl, { x: 40, autoAlpha: 0, duration: 0.85, ease: EASE.silk, scrollTrigger: trig('left 74%') })
+          gsap.from(name.chars, { yPercent: 115, rotateZ: 3.5, autoAlpha: 0, duration: 1.05, ease: 'back.out(1.3)', stagger: 0.035, scrollTrigger: trig('left 70%') })
+          gsap.from(factsEl, { y: 54, scale: 0.92, rotateY: -9, transformPerspective: 900, autoAlpha: 0, duration: 1.0, ease: EASE.silk, scrollTrigger: trig('left 60%') })
+          gsap.from(rows, { x: -16, autoAlpha: 0, duration: 0.65, ease: EASE.silk, stagger: 0.07, delay: 0.12, scrollTrigger: trig('left 60%') })
+          gsap.from(swatches, { scale: 0, autoAlpha: 0, duration: 0.55, ease: 'back.out(2.2)', stagger: 0.08, delay: 0.22, scrollTrigger: trig('left 60%') })
+        }
+        // paralaje sutil del nombre al recorrer cada panel
+        if (!mobile && !reduced) {
+          gsap.fromTo(nameEl, { x: 70 }, { x: -70, ease: 'none', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } })
+        }
       })
     }
 
@@ -305,11 +392,11 @@ export function initExperience(world: World, reduced: boolean): Experience {
     {
       const sec = chapter('dia')
       const notes = gsap.utils.toArray<HTMLElement>('.note', sec)
-      gsap.set(notes, { yPercent: 140, autoAlpha: 0 })
+      gsap.set(notes, { yPercent: 140, scale: 0.92, rotate: -2.5, autoAlpha: 0 })
       const tl = gsap.timeline({ scrollTrigger: pin(sec, '+=300%') })
       notes.forEach((n, i) => {
         const t = i * 1
-        tl.to(n, { yPercent: 0, autoAlpha: 1, rotate: 0, duration: 0.6, ease: EASE.silk }, t)
+        tl.to(n, { yPercent: 0, scale: 1, autoAlpha: 1, rotate: 0, duration: 0.65, ease: 'back.out(1.4)' }, t)
         notes.slice(0, i).forEach((o, k) => {
           const depth = i - k
           tl.to(o, { y: -depth * 22, scale: 1 - depth * 0.06, filter: `saturate(${1 - depth * 0.15})`, duration: 0.6, ease: EASE.silk }, t)

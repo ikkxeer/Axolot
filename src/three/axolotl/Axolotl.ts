@@ -193,35 +193,35 @@ export class Axolotl {
     const M = THREE.MathUtils
     U.uExpression.value.lerp(expressions[this.expression], 1 - Math.exp(-14 * dt))
     U.uTime.value = time
-    this.swimPhase += dt * (2.0 + energy * 3.0)
+    this.swimPhase += dt * (2.6 + energy * 4.2)
     U.uSwimPhase.value = this.swimPhase
-    U.uSwim.value = 0.4 + energy * 0.8
-    U.uPaddle.value = 0.3 + energy * 0.45
-    U.uTuck.value += (M.smoothstep(energy, 0.5, 0.9) - U.uTuck.value) * (1 - Math.pow(0.05, dt))
+    U.uSwim.value = 0.62 + energy * 0.95
+    U.uPaddle.value = 0.52 + energy * 0.55
+    U.uTuck.value += (M.smoothstep(energy, 0.55, 0.92) - U.uTuck.value) * (1 - Math.pow(0.04, dt))
 
-    // curiosidad: sin cursor, mira a su alrededor por su cuenta
+    // curiosidad: sin cursor, mira a su alrededor con más soltura
     const c = this.curious
     c.t -= dt
-    if (c.t < 0) { c.tx = (Math.random() - 0.5) * 1.4; c.ty = (Math.random() - 0.5) * 0.8; c.t = 1.5 + Math.random() * 3 }
-    c.x += (c.tx - c.x) * (1 - Math.pow(0.15, dt))
-    c.y += (c.ty - c.y) * (1 - Math.pow(0.15, dt))
+    if (c.t < 0) { c.tx = (Math.random() - 0.5) * 1.5; c.ty = (Math.random() - 0.5) * 0.9; c.t = 1.4 + Math.random() * 2.6 }
+    c.x += (c.tx - c.x) * (1 - Math.pow(0.12, dt))
+    c.y += (c.ty - c.y) * (1 - Math.pow(0.12, dt))
     const lx = look ? M.clamp(look.x, -1, 1) : c.x
     const ly = look ? M.clamp(look.y, -1, 1) : c.y
 
-    const k = 1 - Math.pow(0.006, dt)
-    this.yaw += (lx * 0.45 - this.yaw) * k
-    this.pitch += (ly * 0.22 - this.pitch) * k
+    const k = 1 - Math.pow(0.005, dt)
+    this.yaw += (lx * 0.50 - this.yaw) * k
+    this.pitch += (ly * 0.26 - this.pitch) * k
     U.uHeadYaw.value = this.yaw
     U.uHeadPitch.value = this.pitch
-    U.uHeadRoll.value = Math.sin(time * 0.7) * 0.05 + Math.sin(time * 1.9) * 0.02 - this.yaw * 0.15
+    U.uHeadRoll.value = Math.sin(time * 0.85) * 0.08 + Math.sin(time * 2.1) * 0.035 - this.yaw * 0.18
     const hv = (this.yaw - this.yawPrev) / Math.max(dt, 1e-3)
     this.yawPrev = this.yaw
     this.headVel += (hv - this.headVel) * (1 - Math.pow(0.02, dt))
-    U.uHeadVel.value = M.clamp(this.headVel, -2, 2)
-    U.uEyeLook.value.set(lx * 0.6, ly * 0.6)
+    U.uHeadVel.value = M.clamp(this.headVel, -2.4, 2.4)
+    U.uEyeLook.value.set(lx * 0.65, ly * 0.65)
 
-    // el cuerpo se curva hacia donde gira (y un poco hacia donde mira)
-    this.bend += (M.clamp(turnRate * 0.7 - this.yaw * 0.5, -0.9, 0.9) - this.bend) * (1 - Math.pow(0.03, dt))
+    // el cuerpo se curva de forma orgánica hacia donde gira y mira
+    this.bend += (M.clamp(turnRate * 0.85 - this.yaw * 0.62, -1.15, 1.15) - this.bend) * (1 - Math.pow(0.025, dt))
     U.uBend.value = this.bend
 
     U.uGillFlare.value += (flare - U.uGillFlare.value) * (1 - Math.pow(0.02, dt))
