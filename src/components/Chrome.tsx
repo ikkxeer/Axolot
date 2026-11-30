@@ -1,7 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { gsap } from 'gsap'
+import { useRef } from 'react'
 import PixelSprite from './PixelSprite'
-import { EASE } from '../lib/eases'
 import { coverScreen, revealScreen, toWorld, wipe } from '../lib/wipe'
 import { hex, PAL } from '../lib/palette'
 import { jumpToChapter } from '../lib/smooth'
@@ -64,22 +62,6 @@ export function MenuBar() {
 /** Dock: los capítulos son "apps". Ampliación magnética al pasar el ratón. */
 export function Dock() {
   const ref = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const dock = ref.current!
-    const items = [...dock.querySelectorAll<HTMLElement>('.dock-item')]
-    const move = (e: PointerEvent) => {
-      items.forEach((it) => {
-        const r = it.getBoundingClientRect()
-        const d = Math.abs(e.clientX - (r.left + r.width / 2))
-        const s = 1 + Math.max(0, 1 - d / 150) * 0.55
-        gsap.to(it, { scale: s, y: -(s - 1) * 22, duration: 0.35, ease: 'power3.out', overwrite: 'auto' })
-      })
-    }
-    const leave = () => gsap.to(items, { scale: 1, y: 0, duration: 0.6, ease: EASE.float })
-    dock.addEventListener('pointermove', move)
-    dock.addEventListener('pointerleave', leave)
-    return () => { dock.removeEventListener('pointermove', move); dock.removeEventListener('pointerleave', leave) }
-  }, [])
   return (
     <nav ref={ref} className="dock" aria-label="Capítulos">
       {CHAPTERS.map((c, i) => (
