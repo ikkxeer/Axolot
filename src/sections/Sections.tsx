@@ -9,140 +9,104 @@ import { circleTransition } from '../lib/viewTransition'
 
 gsap.registerPlugin(Draggable)
 
-/** Texto "gelatina": cada letra rebota al pasar el ratón. */
-function Jelly({ text, className = '' }: { text: string; className?: string }) {
-  const wobble = (e: React.PointerEvent<HTMLSpanElement>) => {
-    gsap.fromTo(e.currentTarget, { scaleY: 0.72, scaleX: 1.22, y: 6 }, { scaleY: 1, scaleX: 1, y: 0, duration: 0.9, ease: 'elastic.out(1.2, 0.3)', overwrite: true })
-  }
+/** Titular dividido en letras (para la entrada animada de la portada). */
+function Letters({ text }: { text: string }) {
   return (
-    <span className={`jelly ${className}`} aria-label={text}>
-      {text.split('').map((c, i) => (
-        <span key={i} className="jl" aria-hidden="true" onPointerEnter={wobble}>{c === ' ' ? ' ' : c}</span>
-      ))}
+    <span className="jelly" aria-label={text}>
+      {text.split('').map((c, i) => <span key={i} className="jl" aria-hidden="true">{c === ' ' ? ' ' : c}</span>)}
     </span>
   )
 }
 
 /** Cambia de piel con una View Transition circular desde el clic. */
 export function setSkinFrom(i: number, e: React.MouseEvent) {
-  circleTransition(() => {
-    scene.skinPos = i
-    document.documentElement.style.setProperty('--skin', SKINS[i].gill)
-    document.documentElement.style.setProperty('--skin-soft', SKINS[i].body)
-  }, e.clientX, e.clientY)
+  circleTransition(() => { scene.skinPos = i }, e.clientX, e.clientY)
 }
 
-// ───────────────────────── 01 · ESCRITORIO ─────────────────────────
+// ───────────────────────── 01 · INICIO ─────────────────────────
 function Hero() {
   const win = useRef<HTMLDivElement>(null)
   const sec = useRef<HTMLElement>(null)
   const [skin, setSkin] = useState(0)
-  const [whine, setWhine] = useState(false)
   useEffect(() => {
     scene.followEl = win.current
-    const d = Draggable.create(win.current, { type: 'x,y', bounds: sec.current, handle: '.win-bar', inertia: false, zIndexBoost: false,
-      onPress: () => { document.documentElement.classList.add('dragging') },
-      onRelease: () => { document.documentElement.classList.remove('dragging') },
+    const d = Draggable.create(win.current, { type: 'x,y', bounds: sec.current, handle: '.win-bar', zIndexBoost: false,
+      onPress: () => document.documentElement.classList.add('dragging'),
+      onRelease: () => document.documentElement.classList.remove('dragging'),
     })
     return () => { d.forEach((x) => x.kill()); scene.followEl = null }
   }, [])
-  const nope = () => {
-    setWhine(true)
-    gsap.fromTo(win.current, { rotate: -2 }, { rotate: 0, duration: 0.8, ease: 'elastic.out(1.5, 0.25)' })
-    setTimeout(() => setWhine(false), 1800)
-  }
   return (
-    <section id="inicio" ref={sec} className="hero" data-chapter data-bg="pink">
+    <section id="inicio" ref={sec} className="hero" data-chapter data-bg="cream">
       <div className="hero-copy">
-        <p className="pill" data-intro><i />Nuevo · versión 1.0 gratuita</p>
+        <p className="pill" data-intro><i />Versión 1.0 · gratis para macOS, Windows y Linux</p>
         <h1 className="hero-title">
-          <span className="ht-line" data-hero-line><Jelly text="Un ajolote" /></span>
-          <span className="ht-line" data-hero-line><Jelly text="que vive en tu" /></span>
-          <span className="ht-line ht-pink" data-hero-line><Jelly text="escritorio" /></span>
+          <span className="ht-line" data-hero-line><Letters text="Tu escritorio," /></span>
+          <span className="ht-line" data-hero-line><Letters text="con " /><span className="ht-accent"><Letters text="compañía." /></span></span>
         </h1>
-        <p className="hero-lede" data-intro>Axo nada por tu pantalla, come a sus horas, se echa la siesta cuando paras y te mira cuando pasas. Pixel art por fuera, puro mimo por dentro.</p>
+        <p className="hero-lede" data-intro>Axolot es una mascota de escritorio que vive en una esquina de tu pantalla. Te recuerda hacer pausas, celebra tus avances y nunca se interpone en tu trabajo.</p>
         <div className="hero-ctas" data-intro>
-          <a href="#adopta" className="btn btn-jelly" data-cursor="link" data-goto="adopta">Descargar gratis</a>
-          <a href="#conocelo" className="btn btn-ghost" data-cursor="link" data-goto="conocelo">Conócelo</a>
+          <a href="#adopta" className="btn btn-jelly" data-goto="adopta">Descargar gratis</a>
+          <a href="#juega" className="btn btn-ghost" data-goto="juega">Ver cómo funciona</a>
         </div>
-        <p className="hero-avail" data-intro><span>macOS</span><span>Windows</span><span>Linux</span><span>Sin anuncios</span></p>
+        <ul className="hero-avail" data-intro><li>Ligera</li><li>Sin anuncios</li><li>Sin cuentas</li><li>Funciona sin conexión</li></ul>
       </div>
 
       <div ref={win} className="win hero-win" data-intro>
-        <div className="win-bar" data-cursor="drag">
-          <span className="win-dots"><button aria-label="Cerrar" onClick={nope} /><i /><i /></span>
-          <span className="pixel">axo.exe</span>
-          <span className="win-hint">arrástrame</span>
+        <div className="win-bar">
+          <span className="win-dots"><i /><i /><i /></span>
+          <span className="win-title">Axolot</span>
+          <span className="win-hint">Arrastra la ventana</span>
         </div>
-        <div className="win-body">
-          {whine && <p className="win-whine pixel">¡no me cierres! ;(</p>}
-        </div>
-        <div className="win-status pixel">
-          <span>♥ 98% feliz</span>
-          <span className="win-skins">
+        <div className="win-body" />
+        <div className="win-status">
+          <span className="win-state"><b />Axo · nadando</span>
+          <span className="win-skins" role="group" aria-label="Piel">
             {SKINS.map((s, i) => (
-              <button key={s.id} aria-label={`Piel ${s.name}`} aria-pressed={skin === i} style={{ background: s.body }} data-cursor="link"
+              <button key={s.id} aria-label={`Piel ${s.name}`} aria-pressed={skin === i} style={{ background: s.body }}
                 onClick={(e) => { setSkin(i); setSkinFrom(i, e) }} />
             ))}
           </span>
         </div>
       </div>
-
+      <p className="hero-scroll" data-intro>Desliza para conocerlo</p>
     </section>
   )
 }
 
-// ───────────────────────── 02 · CONÓCELO ─────────────────────────
+// ───────────────────────── 02 · DISEÑO ─────────────────────────
 const SPOTS = [
-  { key: 'gills', n: '01', t: 'Branquias de chicle', p: 'Seis plumas que bailan solas y se abren cuando algo le hace ilusión.' },
-  { key: 'eye', n: '02', t: 'Ojos de canica', p: 'Te siguen por toda la pantalla. Parpadean, a veces dos veces seguidas.' },
-  { key: 'smile', n: '03', t: 'Sonrisa de serie', p: 'Viene así de fábrica. Ni un lunes por la mañana consigue borrarla.' },
-  { key: 'tail', n: '04', t: 'Cola de gelatina', p: 'Una aleta translúcida que ondula más cuanto más contento está.' },
+  { key: 'gills', n: '01', t: 'Branquias', p: 'Seis branquias plumosas que respiran con calma y reaccionan cuando acercas el cursor.' },
+  { key: 'eye', n: '02', t: 'Mirada', p: 'Sigue el puntero por la pantalla y parpadea con naturalidad, sin bucles evidentes.' },
+  { key: 'smile', n: '03', t: 'Expresiones', p: 'Cinco gestos sutiles que cambian según lo que ocurre en tu escritorio.' },
+  { key: 'tail', n: '04', t: 'Movimiento', p: 'Aleta translúcida y nado procedural: nunca repite exactamente el mismo gesto.' },
 ]
-
-function HoloCard() {
-  const ref = useRef<HTMLDivElement>(null)
-  const move = (e: React.PointerEvent) => {
-    const r = ref.current!.getBoundingClientRect()
-    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height
-    gsap.to(ref.current, { rotateY: (px - 0.5) * 22, rotateX: -(py - 0.5) * 18, duration: 0.5, ease: 'power3.out' })
-    ref.current!.style.setProperty('--mx', `${px * 100}%`)
-    ref.current!.style.setProperty('--my', `${py * 100}%`)
-  }
-  const leave = () => gsap.to(ref.current, { rotateY: 0, rotateX: 0, duration: 1.2, ease: 'elastic.out(1, 0.4)' })
-  return (
-    <div className="holo-wrap" onPointerMove={move} onPointerLeave={leave}>
-      <div ref={ref} className="holo" data-cursor="card">
-        <div className="holo-head"><span className="pixel">Nº 001</span><b>AXO</b><span className="pixel holo-hp">PV 999</span></div>
-        <div className="holo-art"><PixelSprite className="holo-sprite" /></div>
-        <div className="holo-types pixel"><span>Agua</span><span>Mimos</span></div>
-        <dl className="holo-stats">
-          <div><dt>Ataque</dt><dd>Ternura · 999</dd></div>
-          <div><dt>Defensa</dt><dd>Siesta profunda</dd></div>
-          <div><dt>Especial</dt><dd>Mirada de canica</dd></div>
-        </dl>
-        <p className="holo-foot pixel">Edición escritorio · ✦ holo</p>
-      </div>
-    </div>
-  )
-}
 
 function Meet() {
   return (
     <section id="conocelo" className="meet" data-chapter data-bg="lilac">
       <div className="meet-head">
-        <p className="pill"><i />02 · Conócelo</p>
-        <h2 className="h2" data-split="lines">Pequeño, rosa<br />y <span className="hl">legendario</span></h2>
+        <p className="pill"><i />Diseño</p>
+        <h2 className="h2" data-split="lines">Pensado <span className="hl">al detalle.</span></h2>
       </div>
-      <HoloCard />
-      <p className="meet-count pixel"><span data-spot-count>01</span>/04</p>
+      <div className="holo-wrap">
+        <dl className="spec">
+          <p className="spec-title">Ficha técnica</p>
+          <div><dt>Modelo</dt><dd>3D en tiempo real</dd></div>
+          <div><dt>Sprite</dt><dd>Pixel art · 46 × 26</dd></div>
+          <div><dt>Animación</dt><dd>Procedural</dd></div>
+          <div><dt>Expresiones</dt><dd>5</dd></div>
+          <div><dt>Pieles</dt><dd>4 variantes</dd></div>
+        </dl>
+      </div>
+      <p className="meet-count"><span data-spot-count>01</span> / 04</p>
       <svg className="spot-lines" aria-hidden="true"><g data-spot-svg /></svg>
       <ol className="spots">
         {SPOTS.map((s) => (
           <li key={s.key} className="spot" data-spot={s.key}>
             <i className="spot-dot" />
             <div className="spot-card">
-              <span className="mask"><span className="spot-n pixel" data-sl>{s.n}</span></span>
+              <span className="mask"><span className="spot-n" data-sl>{s.n}</span></span>
               <span className="mask"><span className="spot-t" data-sl>{s.t}</span></span>
               <span className="mask"><span className="spot-p" data-sl>{s.p}</span></span>
             </div>
@@ -153,65 +117,63 @@ function Meet() {
   )
 }
 
-// ───────────────────────── 03 · MODO 8-BIT ─────────────────────────
+// ───────────────────────── 03 · DEL 3D AL PÍXEL ─────────────────────────
 function Pixel() {
   return (
-    <section id="pixel" className="pixelsec" data-chapter data-bg="butter">
+    <section id="pixel" className="pixelsec is-dark" data-chapter data-bg="night">
       <div className="scanlines" data-scan aria-hidden="true" />
-      <p className="pill"><i />03 · Modo 8-bit</p>
-      <h2 className="px-title pixel">
-        <span className="px-a">Nace en 3D.</span>
-        <span className="px-b">Vive en píxeles.</span>
+      <p className="pill"><i />Del 3D al píxel</p>
+      <h2 className="px-title">
+        <span className="px-a">Modelado <span className="hl">en 3D.</span></span>
+        <span className="px-b">Vive en <span className="px-pix">píxeles.</span></span>
       </h2>
       <div className="px-panel win">
-        <div className="win-bar"><span className="win-dots"><i /><i /><i /></span><span className="pixel">resolución.cfg</span></div>
+        <div className="win-bar"><span className="win-dots"><i /><i /><i /></span><span className="win-title">Resolución</span></div>
         <div className="px-panel-body">
-          <b className="pixel" data-res>100%</b>
+          <b data-res>100%</b>
           <div className="px-slider"><i data-knob /></div>
-          <p>Cada fotograma del sprite que verás en tu escritorio sale de este modelo, píxel a píxel.</p>
+          <p>Cada fotograma del sprite que verás en tu escritorio se genera a partir de este modelo.</p>
         </div>
       </div>
     </section>
   )
 }
 
-// ───────────────────────── 04 · JUEGA ─────────────────────────
+// ───────────────────────── 04 · PRUÉBALO ─────────────────────────
 function Play() {
   return (
     <section id="juega" className="play" data-chapter data-bg="mint">
       <div className="play-copy">
-        <p className="pill"><i />04 · Juega</p>
-        <h2 className="h2" data-split="lines">Cuídalo.<br /><span className="hl">Él te cuida</span> a ti.</h2>
-        <p className="lede" data-split="lines">Esta es la app de verdad, en miniatura. Dale de comer, hazle mimos o apágale la luz: sus corazones cambian en tiempo real.</p>
-        <ul className="play-keys pixel"><li><kbd>A</kbd> Comer</li><li><kbd>B</kbd> Mimo</li><li><kbd>C</kbd> Dormir</li></ul>
+        <p className="pill"><i />Pruébalo</p>
+        <h2 className="h2" data-split="lines">Una demo <span className="hl">real,</span><br />aquí mismo.</h2>
+        <p className="lede" data-split="lines">Dale de comer, interactúa con él o ponlo a descansar. Su estado se actualiza en tiempo real, igual que en la aplicación.</p>
       </div>
       <div className="play-device" data-rise><Pond /></div>
     </section>
   )
 }
 
-// ───────────────────────── 05 · SABORES ─────────────────────────
+// ───────────────────────── 05 · PIELES ─────────────────────────
 function Flavors() {
   return (
     <section id="sabores" className="flavors" data-chapter data-bg="pink" data-bg-out="mint">
       <div className="flavors-head">
-        <p className="pill"><i />05 · Sabores</p>
-        <p className="pixel"><span data-skin-count>01</span>/04</p>
+        <p className="pill"><i />Pieles</p>
+        <p className="flavors-count"><span data-skin-count>01</span> / 04</p>
       </div>
       <div className="flavors-track" data-skins-track>
-        {SKINS.map((s, i) => (
+        {SKINS.map((s) => (
           <article key={s.id} className="flavor" style={{ ['--c' as string]: s.gill, ['--b' as string]: s.body }}>
-                        <p className="flavor-kicker pixel">{s.flavor}</p>
+            <p className="flavor-kicker">{s.flavor} · {s.latin}</p>
             <h3 className="flavor-name">{s.name}</h3>
             <div className="facts">
-              <p className="facts-title">Ficha del sabor</p>
-              <p className="facts-sub pixel">{s.latin} · ración: 1 ajolote</p>
+              <p className="facts-title">Detalles</p>
               {s.facts.map(([k, v]) => (
-                <div key={k} className="facts-row"><span>{k}</span><b>{v}%</b></div>
+                <div key={k} className="facts-row"><span>{k}</span><b>{v}</b></div>
               ))}
               <p className="facts-note">{s.note}</p>
+              <span className="swatches">{[s.body, s.belly, s.gill].map((c) => <i key={c} style={{ background: c }} />)}</span>
             </div>
-            <span className="flavor-sticker pixel" aria-hidden="true">0{i + 1}</span>
           </article>
         ))}
       </div>
@@ -220,29 +182,29 @@ function Flavors() {
   )
 }
 
-// ───────────────────────── 06 · SU DÍA ─────────────────────────
+// ───────────────────────── 06 · TU JORNADA ─────────────────────────
 const NOTES = [
-  { h: '08:30', app: 'comida.exe', t: 'Axo tiene hambre', p: 'Ha hecho una burbuja con forma de gamba. Es una indirecta.', c: PAL.peach },
-  { h: '11:05', app: 'mimos.app', t: 'Te ha traído una burbuja', p: 'La ha dejado al lado del cursor. Aceptarla sube su ánimo un 20%.', c: PAL.pink },
-  { h: '14:20', app: 'siesta.zzz', t: 'Siesta en curso', p: 'Dejaste de teclear y se ha dormido sobre la barra de tareas.', c: PAL.lilac },
-  { h: '17:45', app: 'axo.exe', t: '¡6 horas de trabajo!', p: 'Axo te aplaude con las cuatro patas. Bueno, lo intenta.', c: PAL.butter },
-  { h: '22:40', app: 'axo.exe', t: 'Buenas noches', p: 'Se acurruca en la esquina de la pantalla. Mañana más.', c: PAL.sky },
+  { h: '09:00', app: 'Axolot', t: 'Buenos días', p: 'Axo ya está en su rincón. Que tengas una buena jornada.', c: PAL.peach },
+  { h: '11:30', app: 'Pausas', t: 'Momento de estirarse', p: 'Llevas 90 minutos seguidos. Una pausa breve ayuda a mantener la concentración.', c: PAL.pink },
+  { h: '14:00', app: 'Concentración', t: 'Modo concentración activo', p: 'Axo se queda quieto y en silencio hasta que termines.', c: PAL.lilac },
+  { h: '17:45', app: 'Progreso', t: 'Objetivo diario cumplido', p: 'Has respetado tus pausas de hoy. Axo lo celebra contigo.', c: PAL.butter },
+  { h: '20:00', app: 'Axolot', t: 'Fin de la jornada', p: 'Axo se va a dormir. Tu escritorio, también.', c: PAL.sky },
 ]
 
 function Day() {
   return (
     <section id="dia" className="day" data-chapter data-bg="cream">
       <div className="day-head">
-        <p className="pill"><i />06 · Su día</p>
-        <h2 className="h2" data-split="lines">Un día<br />con <span className="hl">Axo</span></h2>
-        <p className="lede" data-split="lines">Sin spam: cinco avisos al día, como mucho. Todos adorables.</p>
+        <p className="pill"><i />Tu jornada</p>
+        <h2 className="h2" data-split="lines">Presente, <span className="hl">nunca</span><br />invasivo.</h2>
+        <p className="lede" data-split="lines">Axolot solo avisa cuando importa, y tú decides cuántos avisos recibir. El resto del tiempo, simplemente te acompaña.</p>
       </div>
       <div className="notes" data-notes>
         {NOTES.map((n, i) => (
           <div key={i} className="note" style={{ ['--c' as string]: n.c }}>
             <span className="note-icon"><PixelSprite fps={6} /></span>
             <div className="note-body">
-              <p className="note-meta pixel"><span>{n.app}</span><span>{n.h}</span></p>
+              <p className="note-meta"><span>{n.app}</span><span>{n.h}</span></p>
               <p className="note-t">{n.t}</p>
               <p className="note-p">{n.p}</p>
             </div>
@@ -272,25 +234,25 @@ function Settings() {
     if (k === 'turbo') gsap.to(scene, { turbo: v ? 1 : 0, duration: 0.8 })
   }
   const rows: { k: keyof typeof s; t: string; p: string }[] = [
-    { k: 'look', t: 'Seguirte con la mirada', p: 'Gira la cabeza hacia tu cursor.' },
-    { k: 'party', t: 'Branquias de fiesta', p: 'Las abre al máximo. Para celebrar cosas.' },
-    { k: 'turbo', t: 'Modo turbo', p: 'Nada como si llegara tarde a algo.' },
-    { k: 'night', t: 'Modo noche', p: 'Pantalla tenue para trabajar de madrugada.' },
+    { k: 'look', t: 'Seguir el cursor', p: 'Gira la cabeza hacia tu puntero.' },
+    { k: 'party', t: 'Animaciones expresivas', p: 'Branquias y gestos más visibles.' },
+    { k: 'turbo', t: 'Nado activo', p: 'Más movimiento cuando la pantalla está libre.' },
+    { k: 'night', t: 'Modo oscuro', p: 'Interfaz tenue para trabajar de noche.' },
   ]
   return (
     <section id="ajustes" className="settings" data-chapter data-bg="sky">
       <div className="settings-head">
-        <p className="pill"><i />07 · Ajustes</p>
-        <h2 className="h2" data-split="lines">Tú mandas.<br /><span className="hl">Pruébalo.</span></h2>
-        <p className="lede" data-split="lines">Estos interruptores funcionan de verdad: el ajolote de esta página te hace caso.</p>
+        <p className="pill"><i />Ajustes</p>
+        <h2 className="h2" data-split="lines">Se adapta<br /><span className="hl">a ti.</span></h2>
+        <p className="lede" data-split="lines">Estos controles funcionan de verdad: cámbialos y observa cómo responde el ajolote de esta página.</p>
       </div>
       <div className="win settings-win" data-rise>
-        <div className="win-bar"><span className="win-dots"><i /><i /><i /></span><span className="pixel">preferencias de Axo</span></div>
+        <div className="win-bar"><span className="win-dots"><i /><i /><i /></span><span className="win-title">Preferencias</span></div>
         <ul className="toggles">
           {rows.map((r) => (
             <li key={r.k}>
               <div><b>{r.t}</b><span>{r.p}</span></div>
-              <button className="switch" role="switch" aria-checked={s[r.k]} aria-label={r.t} onClick={(e) => flip(r.k, e)} data-cursor="link"><i /></button>
+              <button className="switch" role="switch" aria-checked={s[r.k]} aria-label={r.t} onClick={(e) => flip(r.k, e)}><i /></button>
             </li>
           ))}
         </ul>
@@ -299,49 +261,38 @@ function Settings() {
   )
 }
 
-// ───────────────────────── 08 · ADÓPTALO ─────────────────────────
+// ───────────────────────── 08 · DESCARGA ─────────────────────────
 function Adopt() {
   const [os, setOs] = useState('macOS')
-  const burst = (e: React.MouseEvent) => {
+  const press = (e: React.MouseEvent) => {
     e.preventDefault()
     scene.poke++
-    const host = e.currentTarget as HTMLElement
-    const r = host.getBoundingClientRect()
-    const colors = [PAL.bubble, PAL.hot, PAL.lilac, PAL.mint, PAL.butter, PAL.peach]
-    for (let i = 0; i < 28; i++) {
-      const b = document.createElement('i')
-      b.className = i % 3 ? 'burst-bubble' : 'burst-heart'
-      b.style.left = r.left + r.width / 2 + 'px'
-      b.style.top = r.top + r.height / 2 + 'px'
-      b.style.setProperty('--c', colors[i % colors.length])
-      document.body.appendChild(b)
-      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 220
-      gsap.fromTo(b, { scale: 0.2 }, { x: Math.cos(a) * d, y: Math.sin(a) * d - 60, scale: 0.6 + Math.random() * 0.8, rotate: (Math.random() - 0.5) * 120, autoAlpha: 0, duration: 1.2 + Math.random() * 0.6, ease: 'power3.out', onComplete: () => b.remove() })
-    }
-    gsap.fromTo(host, { scaleX: 1.15, scaleY: 0.85 }, { scaleX: 1, scaleY: 1, duration: 1, ease: 'elastic.out(1.3, 0.3)' })
+    gsap.fromTo(e.currentTarget, { scale: 0.97 }, { scale: 1, duration: 0.6, ease: 'power3.out' })
   }
   return (
-    <section id="adopta" className="adopt" data-chapter data-bg="cream">
+    <section id="adopta" className="adopt is-dark" data-chapter data-bg="night">
       <div className="marquee" aria-hidden="true">
         <div className="marquee-track" data-marquee>
-          {Array.from({ length: 4 }).map((_, i) => <span key={i}>Adopta a Axo <i>✦</i> <em>gratis</em> <i>✦</i> para siempre <i>✦</i> </span>)}
+          {Array.from({ length: 6 }).map((_, i) => <span key={i}>Gratis <i>✦</i> Sin anuncios <i>✦</i> Sin cuentas <i>✦</i> macOS · Windows · Linux <i>✦</i> </span>)}
         </div>
       </div>
-      <div className="adopt-box">
-        <p className="adopt-q">¿Para qué sistema?</p>
-        <div className="os-chips" role="radiogroup">
-          {['macOS', 'Windows', 'Linux'].map((o) => (
-            <button key={o} role="radio" aria-checked={os === o} onClick={() => setOs(o)} className="chip" data-cursor="link">{o}</button>
-          ))}
+      <div className="adopt-inner">
+        <h2 className="h2 adopt-title" data-split="lines">Dale <span className="hl">compañía</span><br />a tu escritorio.</h2>
+        <div className="adopt-box">
+          <div className="os-chips" role="radiogroup" aria-label="Sistema operativo">
+            {['macOS', 'Windows', 'Linux'].map((o) => (
+              <button key={o} role="radio" aria-checked={os === o} onClick={() => setOs(o)} className="chip">{o}</button>
+            ))}
+          </div>
+          <a href="#adopta" className="btn btn-mega" onClick={press}>Descargar para {os}</a>
+          <p className="adopt-small">Versión 1.0 · Gratis · Sin anuncios ni cuentas</p>
         </div>
-        <a href="#adopta" className="btn btn-mega" onClick={burst} data-cursor="link">Descargar Axolot<small>para {os} · v1.0 · gratis</small></a>
-        <p className="adopt-small">Sin cuentas · sin anuncios · sin rastreo</p>
       </div>
       <footer className="foot">
         <p className="foot-word" aria-hidden="true">axolot</p>
         <div className="foot-row">
-          <span>Hecho con píxeles, burbujas y mucho cariño</span>
-          <span>© 2026 Axolot OS</span>
+          <span>© 2026 Axolot</span>
+          <span>Diseñado con cuidado, píxel a píxel.</span>
         </div>
       </footer>
     </section>

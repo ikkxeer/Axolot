@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import '@fontsource/bagel-fat-one'
+import '@fontsource/instrument-serif/400.css'
+import '@fontsource/instrument-serif/400-italic.css'
 import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/pixelify-sans'
 import './styles/global.css'

@@ -4,7 +4,6 @@ import './lib/eases'
 import Sections from './sections/Sections'
 import { MenuBar, Dock } from './components/Chrome'
 import Loader from './components/Loader'
-import Cursor from './components/Cursor'
 import { initSmooth, lockScroll } from './lib/smooth'
 import { initExperience, type Experience } from './lib/experience'
 import { World } from './three/World'
@@ -39,7 +38,7 @@ export default function App() {
     ;(async () => {
       await document.fonts.ready
       await Promise.all([
-        document.fonts.load('400 100px "Bagel Fat One"'),
+        document.fonts.load('italic 400 100px "Instrument Serif"'),
         document.fonts.load('600 20px "Bricolage Grotesque Variable"'),
         document.fonts.load('400 16px "Pixelify Sans Variable"'),
         world?.ready,
@@ -72,7 +71,6 @@ export default function App() {
       <Dock />
       <canvas ref={ink} className="gl-ink" aria-hidden="true" />
       <Loader ready={ready} onDone={onDone} />
-      <Cursor />
     </>
   )
 }

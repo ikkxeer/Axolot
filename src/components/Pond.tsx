@@ -19,7 +19,7 @@ export default function Pond() {
   const [stats, setStats] = useState({ hunger: 58, mood: 72, energy: 46 })
   const [skin, setSkin] = useState(0)
   const [sleeping, setSleeping] = useState(false)
-  const [msg, setMsg] = useState('Nadando tranquilo')
+  const [msg, setMsg] = useState('Nadando')
   const api = useRef<{ feed: () => void; pet: () => void; sleep: (v: boolean) => void } | null>(null)
   const skinRef = useRef(0)
   skinRef.current = skin
@@ -36,17 +36,17 @@ export default function Pond() {
     const say = (m: string) => setMsg(m)
     api.current = {
       feed: () => {
-        if (st.sleep) { say('Zzz… está dormido'); return }
+        if (st.sleep) { say('Está descansando'); return }
         for (let i = 0; i < 4; i++) pellets.push({ x: 24 + Math.random() * (W - 48), y: -4 - i * 9, vy: 0 })
-        say('¡Comida!')
+        say('Comiendo')
       },
       pet: () => {
         st.happy = 1.6
         st.mood = Math.min(100, st.mood + 16)
         for (let i = 0; i < 3; i++) fx.push({ x: st.x + (Math.random() - 0.5) * 16, y: FLOOR - 30, t: i * -0.15, kind: 'heart' })
-        say(st.sleep ? 'Sonríe en sueños' : '¡Le encanta!')
+        say(st.sleep ? 'Sonríe en sueños' : 'Contento')
       },
-      sleep: (v) => { st.sleep = v; say(v ? 'Buenas noches' : 'Se despereza') },
+      sleep: (v) => { st.sleep = v; say(v ? 'Descansando' : 'Activo') },
     }
 
     const draw = () => {
@@ -156,42 +156,47 @@ export default function Pond() {
   }, [])
 
   const toggleSleep = () => { const v = !sleeping; setSleeping(v); api.current?.sleep(v) }
-  const hearts = (v: number) => {
-    const n = Math.round(v / 20)
-    return Array.from({ length: 5 }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)
-  }
+  const bar = (label: string, v: number) => (
+    <div className="pond-stat" key={label}>
+      <span>{label}</span>
+      <i><b style={{ transform: `scaleX(${v / 100})` }} /></i>
+      <span className="pond-num">{Math.round(v)}</span>
+    </div>
+  )
 
   return (
-    <div className="tama" data-pond>
-      <div className="tama-ring" aria-hidden="true" />
-      <div className="tama-egg">
-        <span className="tama-brand pixel">AXO·GOTCHI</span>
-        <div className="tama-screen">
-          <div className="tama-top pixel">
-            <span>{msg}</span>
-            <span className="tama-skins" role="group" aria-label="Piel">
-              {SKINS.map((s, i) => (
-                <button key={s.id} aria-label={s.name} aria-pressed={skin === i} onClick={() => setSkin(i)} style={{ background: s.body }} data-cursor="link" />
-              ))}
-            </span>
-          </div>
-          <canvas ref={cv} width={W} height={H} className="pond-canvas" data-cursor="pet" aria-label="Estanque con el ajolote. Pulsa sobre él para acariciarlo." />
-          <div className="tama-stats pixel">
-            <span>Hambre <b className="hearts">{hearts(stats.hunger)}</b></span>
-            <span>Ánimo <b className="hearts">{hearts(stats.mood)}</b></span>
-            <span>Energía <b className="hearts">{hearts(stats.energy)}</b></span>
-          </div>
+    <div className="win pond" data-pond>
+      <div className="win-bar">
+        <span className="win-dots"><i /><i /><i /></span>
+        <span className="win-title">Axolot</span>
+        <span className="pond-skins" role="group" aria-label="Piel">
+          {SKINS.map((s, i) => (
+            <button key={s.id} aria-label={s.name} aria-pressed={skin === i} onClick={() => setSkin(i)} style={{ background: s.body }} />
+          ))}
+        </span>
+      </div>
+      <div className="pond-body">
+        <div className="pond-stage">
+          <canvas ref={cv} width={W} height={H} className="pond-canvas" aria-label="Estanque con el ajolote. Pulsa sobre él para interactuar." />
+          <p className="pond-msg"><b />{msg}</p>
         </div>
-        <div className="tama-buttons">
-          <button onClick={(e) => { api.current?.feed(); pop(e) }} data-cursor="link"><i>A</i><span className="pixel">Comer</span></button>
-          <button onClick={(e) => { api.current?.pet(); pop(e) }} data-cursor="link"><i>B</i><span className="pixel">Mimo</span></button>
-          <button onClick={(e) => { toggleSleep(); pop(e) }} data-cursor="link"><i>C</i><span className="pixel">{sleeping ? 'Luz' : 'Dormir'}</span></button>
-        </div>
+        <aside className="pond-side">
+          <p className="pond-label">Estado</p>
+          {bar('Alimento', stats.hunger)}
+          {bar('Ánimo', stats.mood)}
+          {bar('Energía', stats.energy)}
+          <p className="pond-label">Acciones</p>
+          <div className="pond-actions">
+            <button onClick={(e) => { api.current?.feed(); pop(e) }}>Dar de comer</button>
+            <button onClick={(e) => { api.current?.pet(); pop(e) }}>Interactuar</button>
+            <button onClick={(e) => { toggleSleep(); pop(e) }}>{sleeping ? 'Despertar' : 'Descansar'}</button>
+          </div>
+        </aside>
       </div>
     </div>
   )
 }
 
 function pop(e: React.MouseEvent) {
-  gsap.fromTo(e.currentTarget, { scale: 0.86 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1.2, 0.4)' })
+  gsap.fromTo(e.currentTarget, { scale: 0.96 }, { scale: 1, duration: 0.5, ease: 'power3.out' })
 }

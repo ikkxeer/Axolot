@@ -56,8 +56,9 @@ vec3 candy(vec3 base, vec2 p, float seed){
     float fi = float(i) + seed;
     vec2 c = vec2(sin(uTime * 0.07 * (1.0 + fi * 0.3) + fi * 2.1) * 1.5, cos(uTime * 0.05 * (1.0 + fi * 0.2) + fi * 1.3) * 0.9);
     float w = exp(-dot(p - c, p - c) * (0.55 + 0.25 * sin(fi)));
-    vec3 tint = mod(fi, 2.0) < 1.0 ? mix(base, vec3(1.0), 0.55) : base * vec3(0.93, 0.88, 1.02);
-    col = mix(col, tint, w * 0.55);
+    float lum = dot(base, vec3(0.33));
+    vec3 tint = mod(fi, 2.0) < 1.0 ? mix(base, vec3(1.0), 0.6 * lum) : mix(base, base * vec3(0.95, 0.9, 1.04) + vec3(0.03, 0.0, 0.05) * (1.0 - lum), 1.0);
+    col = mix(col, tint, w * 0.5);
   }
   return col;
 }
@@ -72,14 +73,7 @@ void main(){
   float rim = smoothstep(0.82, 0.97, f) * (1.0 - inside);
   vec3 a = candy(uColA, pw, 0.0), b = candy(uColB, pw, 3.0);
   vec3 col = mix(a, b, inside);
-  col = mix(col, mix(uColB, vec3(1.0), 0.5), rim * 0.45);   // borde brillante de la burbuja
-
-  // destellos de cuatro puntas
-  vec2 sg = pw * 2.2 + vec2(0.0, uScroll * 0.8);
-  vec2 cell = floor(sg); vec2 sp = fract(sg) - 0.5 - (vec2(hash21(cell), hash21(cell + 4.0)) - 0.5) * 0.6;
-  float tw = pow(0.5 + 0.5 * sin(uTime * 2.0 + hash21(cell) * 30.0), 4.0) * step(0.94, hash21(cell + 9.0));
-  float star = max(0.0, 1.0 - abs(sp.x) * 40.0 - abs(sp.y) * 4.0) + max(0.0, 1.0 - abs(sp.y) * 40.0 - abs(sp.x) * 4.0);
-  col = mix(col, vec3(1.0), clamp(star, 0.0, 1.0) * tw * 0.55);
+  col = mix(col, mix(uColB, vec3(1.0), 0.35), rim * 0.25);   // borde brillante de la burbuja
 
   // modo noche: el mismo mundo a la luz de la luna
   vec3 night = col * vec3(0.22, 0.18, 0.36) + vec3(0.09, 0.06, 0.17);
@@ -109,10 +103,11 @@ void main(){
 `
 export const PARTICLE_FRAG = /* glsl */ `
 uniform vec3 uTint;
+uniform float uAlpha;
 varying float vA;
 void main(){
   float r = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.05, r) * vA;
+  float a = smoothstep(0.5, 0.05, r) * vA * uAlpha;
   gl_FragColor = vec4(mix(vec3(1.0), uTint, 0.35) * a, a);
 }
 `
@@ -128,11 +123,12 @@ void main(){
 }
 `
 export const BUBBLE_FRAG = /* glsl */ `
+uniform float uAlpha;
 varying vec3 vN; varying vec3 vV;
 void main(){
   float fr = pow(1.0 - clamp(dot(vN, vV), 0.0, 1.0), 2.4);
   float spec = pow(clamp(dot(reflect(-normalize(vec3(-0.4, 0.8, 0.5)), vN), vV), 0.0, 1.0), 40.0);
-  float a = clamp(fr * 0.75 + spec, 0.0, 1.0) * 0.8;
+  float a = clamp(fr * 0.75 + spec, 0.0, 1.0) * 0.8 * uAlpha;
   gl_FragColor = vec4(vec3(1.0) * a, a);
 }
 `

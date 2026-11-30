@@ -5,7 +5,7 @@ import { EASE } from '../lib/eases'
 import { revealScreen, wipe } from '../three/transition'
 import { hex, PAL } from '../lib/palette'
 
-const MSGS = ['Calentando el agua', 'Inflando burbujas', 'Peinando branquias', 'Contando lunares', 'Casi listo']
+const MSGS = ['Preparando el modelo', 'Generando la malla', 'Cargando materiales', 'Ajustando la luz', 'Listo']
 
 /** Arranque del "sistema": barra de golosina, sprite caminando y estallido de burbujas. */
 export default function Loader({ ready, onDone }: { ready: boolean; onDone: () => void }) {
@@ -24,8 +24,8 @@ export default function Loader({ ready, onDone }: { ready: boolean; onDone: () =
   }
 
   useEffect(() => {
-    wipe.color = hex(PAL.bubble)
-    gsap.from('.boot-logo .bl', { yPercent: 120, scale: 0.6, duration: 1.1, ease: 'elastic.out(1, 0.5)', stagger: 0.06 })
+    wipe.color = hex(PAL.night)
+    gsap.from('.boot-logo .bl', { yPercent: 110, duration: 1, ease: EASE.silk, stagger: 0.04 })
     const tw = gsap.to(st.current, { v: 88, duration: 3, ease: 'power2.out', onUpdate: paint })
     return () => { tw.kill() }
   }, [])
@@ -56,7 +56,7 @@ export default function Loader({ ready, onDone }: { ready: boolean; onDone: () =
         <i />
         <div className="boot-walker"><PixelSprite className="boot-sprite" /></div>
       </div>
-      <p className="boot-meta pixel"><span ref={msg}>Calentando el agua…</span> <span ref={num}>0%</span></p>
+      <p className="boot-meta pixel"><span ref={msg}>Preparando el modelo…</span> <span ref={num}>0%</span></p>
     </div>
   )
 }

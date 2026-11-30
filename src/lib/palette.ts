@@ -10,21 +10,22 @@ export const hex = (h: string): RGB => {
  * y una mora oscura (no negro) para texto y contornos.
  */
 export const PAL = {
-  cream: '#FFF6F9', // leche de fresa: base
-  pink: '#FFD3E3', // batido de fresa
-  bubble: '#FF8EBF', // chicle: color principal
-  hot: '#FF4F9A', // fucsia: solo acentos
-  lilac: '#D9CCFF',
-  grape: '#A98BFF',
-  mint: '#BDF2DF',
-  butter: '#FFEDA6',
-  peach: '#FFC9AE',
-  sky: '#CFE4FF',
-  berry: '#3A1838', // tinta
-  berrySoft: '#7B5277',
+  cream: '#FAF7F5', // base neutra cálida
+  pink: '#FBEEF2', // tintes de capítulo: muy suaves
+  lilac: '#F1EEFA',
+  mint: '#ECF6F2',
+  butter: '#FAF5E8',
+  peach: '#FBF0EA',
+  sky: '#EDF2F9',
+  bubble: '#F7E4EC',
+  night: '#15111A', // capítulos oscuros
+  hot: '#E8467F', // rosa de marca (acento)
+  grape: '#8C74E8',
+  berry: '#1C1420', // tinta
+  berrySoft: '#6B6170',
 } as const
 
-export type BgName = 'cream' | 'pink' | 'lilac' | 'mint' | 'butter' | 'peach' | 'sky' | 'bubble'
+export type BgName = 'cream' | 'pink' | 'lilac' | 'mint' | 'butter' | 'peach' | 'sky' | 'bubble' | 'night'
 
 export interface Skin {
   id: string
@@ -37,33 +38,33 @@ export interface Skin {
   gill: string
   spots: number
   bg: BgName
-  facts: [string, number][]
+  facts: [string, string][]
 }
 
 export const SKINS: Skin[] = [
   {
-    id: 'leucistic', name: 'Rosa', flavor: 'sabor fresa', latin: 'Leucístico', bg: 'pink',
-    note: 'El clásico. Piel de batido, branquias de chicle y unos ojos que lo ven todo.',
+    id: 'leucistic', name: 'Rosa', flavor: 'Piel 01', latin: 'Leucístico', bg: 'pink',
+    note: 'La variante clásica: piel rosada casi translúcida y branquias de coral.',
     body: '#F8A9C2', belly: '#FFDFC9', gill: '#EA4E81', spots: 0.9,
-    facts: [['Ternura', 100], ['Mimos', 92], ['Siestas', 70]],
+    facts: [['Variante', 'Leucística'], ['Tono', 'Rosa coral'], ['Contraste', 'Suave']],
   },
   {
-    id: 'golden', name: 'Dorado', flavor: 'sabor mantequilla', latin: 'Albino dorado', bg: 'butter',
-    note: 'Un caramelo al sol. Brilla un poco más cuando trabajas de noche.',
+    id: 'golden', name: 'Dorado', flavor: 'Piel 02', latin: 'Albino dorado', bg: 'butter',
+    note: 'Tonos cálidos de miel que destacan sobre fondos oscuros.',
     body: '#FAD39A', belly: '#FFF4DF', gill: '#F0855A', spots: 0.85,
-    facts: [['Ternura', 96], ['Brillo', 100], ['Siestas', 64]],
+    facts: [['Variante', 'Albina dorada'], ['Tono', 'Miel'], ['Contraste', 'Alto']],
   },
   {
-    id: 'lavender', name: 'Lavanda', flavor: 'sabor uva', latin: 'Axántico', bg: 'lilac',
-    note: 'Violeta de atardecer. El compañero de quien se queda hasta tarde.',
+    id: 'lavender', name: 'Lavanda', flavor: 'Piel 03', latin: 'Axántico', bg: 'lilac',
+    note: 'Un violeta discreto pensado para el modo oscuro y las jornadas largas.',
     body: '#CDBCF4', belly: '#F4F0FF', gill: '#8E6AE0', spots: 0.85,
-    facts: [['Ternura', 98], ['Calma', 100], ['Siestas', 88]],
+    facts: [['Variante', 'Axántica'], ['Tono', 'Lavanda'], ['Contraste', 'Medio']],
   },
   {
-    id: 'mint', name: 'Menta', flavor: 'sabor menta', latin: 'Mosaico', bg: 'mint',
-    note: 'Fresco y moteado. No hay dos con las mismas pecas.',
+    id: 'mint', name: 'Menta', flavor: 'Piel 04', latin: 'Mosaico', bg: 'mint',
+    note: 'Moteado y fresco; cada copia genera su propio patrón de pecas.',
     body: '#AEE6D1', belly: '#EFFAF5', gill: '#33AE8C', spots: 0.9,
-    facts: [['Ternura', 97], ['Frescura', 100], ['Siestas', 58]],
+    facts: [['Variante', 'Mosaico'], ['Tono', 'Menta'], ['Contraste', 'Medio']],
   },
 ]
 

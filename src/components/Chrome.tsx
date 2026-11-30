@@ -7,14 +7,14 @@ import { hex, PAL } from '../lib/palette'
 import { jumpToChapter } from '../lib/smooth'
 
 export const CHAPTERS = [
-  { id: 'inicio', label: 'Escritorio', tint: PAL.pink },
-  { id: 'conocelo', label: 'Conócelo', tint: PAL.lilac },
-  { id: 'pixel', label: 'Modo 8-bit', tint: PAL.butter },
-  { id: 'juega', label: 'Juega', tint: PAL.mint },
-  { id: 'sabores', label: 'Sabores', tint: PAL.peach },
-  { id: 'dia', label: 'Su día', tint: PAL.sky },
+  { id: 'inicio', label: 'Inicio', tint: PAL.pink },
+  { id: 'conocelo', label: 'Diseño', tint: PAL.lilac },
+  { id: 'pixel', label: 'Del 3D al píxel', tint: PAL.butter },
+  { id: 'juega', label: 'Pruébalo', tint: PAL.mint },
+  { id: 'sabores', label: 'Pieles', tint: PAL.peach },
+  { id: 'dia', label: 'Tu jornada', tint: PAL.sky },
   { id: 'ajustes', label: 'Ajustes', tint: PAL.grape },
-  { id: 'adopta', label: 'Adóptalo', tint: PAL.bubble },
+  { id: 'adopta', label: 'Descarga', tint: PAL.bubble },
 ]
 
 /** Iconos propios (SVG), dibujados con el mismo trazo que la marca. */
@@ -32,7 +32,7 @@ const ICONS: Record<string, React.JSX.Element> = {
 /** Salto entre capítulos: burbujas que cubren, salto escondido y estallido. */
 export function goTo(id: string, x: number, y: number) {
   const at = toWorld(x, y)
-  wipe.color = hex(PAL.bubble)
+  wipe.color = hex(PAL.night)
   coverScreen(at, 0.95).eventCallback('onComplete', () => {
     jumpToChapter(id)
     requestAnimationFrame(() => revealScreen(at, 1.2))
@@ -45,16 +45,16 @@ export function MenuBar() {
   const go = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); goTo(id, e.clientX, e.clientY) }
   return (
     <header className="menubar">
-      <a className="mb-brand" href="#inicio" onClick={go('inicio')} data-cursor="link">
+      <a className="mb-brand" href="#inicio" onClick={go('inicio')}>
         <PixelSprite className="mb-sprite" fps={6} />
-        <b>axolot</b>
+        <b>Axolot</b>
       </a>
       <nav className="mb-menus" aria-label="Secciones">
-        {links.map((l) => <a key={l.id} href={`#${l.id}`} onClick={go(l.id)} data-cursor="link">{l.label}</a>)}
+        {links.map((l) => <a key={l.id} href={`#${l.id}`} onClick={go(l.id)}>{l.label}</a>)}
       </nav>
       <div className="mb-right">
-        <span className="mb-chapter" aria-live="polite"><span data-chapter-label>Escritorio</span></span>
-        <a className="mb-cta" href="#adopta" onClick={go('adopta')} data-cursor="link">Descargar</a>
+        <span className="mb-chapter" aria-live="polite"><span data-chapter-label>Inicio</span></span>
+        <a className="mb-cta" href="#adopta" onClick={go('adopta')}>Descargar</a>
       </div>
       <span className="mb-progress" aria-hidden="true"><b data-progress /></span>
     </header>
@@ -84,7 +84,7 @@ export function Dock() {
     <nav ref={ref} className="dock" aria-label="Capítulos">
       {CHAPTERS.map((c, i) => (
         <a key={c.id} href={`#${c.id}`} className="dock-item" data-dock={i} style={{ ['--tint' as string]: c.tint }}
-          onClick={(e) => { e.preventDefault(); goTo(c.id, e.clientX, e.clientY) }} data-cursor="link" aria-label={c.label}>
+          onClick={(e) => { e.preventDefault(); goTo(c.id, e.clientX, e.clientY) }} aria-label={c.label}>
           <svg viewBox="0 0 32 32" aria-hidden="true">{ICONS[c.id]}</svg>
           <span className="dock-tip pixel">{c.label}</span>
         </a>

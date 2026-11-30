@@ -81,7 +81,7 @@ export class World {
     this.partMat = new THREE.ShaderMaterial({
       vertexShader: PARTICLE_VERT, fragmentShader: PARTICLE_FRAG, transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uTime: { value: 0 }, uDpr: { value: this.dprBase }, uScroll: { value: 0 }, uTint: { value: new THREE.Color('#ffffff') } },
+      uniforms: { uTime: { value: 0 }, uDpr: { value: this.dprBase }, uScroll: { value: 0 }, uTint: { value: new THREE.Color('#ffffff') }, uAlpha: { value: 1 } },
     })
     const pts = new THREE.Points(pg, this.partMat)
     pts.frustumCulled = false
@@ -91,7 +91,7 @@ export class World {
     // ── burbujas
     const B = this.coarse ? 18 : 36
     this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({
-      vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG, transparent: true, depthWrite: false,
+      vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG, transparent: true, depthWrite: false, uniforms: { uAlpha: { value: 1 } },
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }), B)
     this.bubbleData = new Float32Array(B * 5)
@@ -295,6 +295,12 @@ export class World {
     this.partMat.uniforms.uTime.value = t
     this.partMat.uniforms.uScroll.value = scene.scroll
     ;(this.partMat.uniforms.uTint.value as THREE.Color).setRGB(...scene.colB)
+    // en fondos oscuros, plancton y burbujas casi desaparecen (no deben parecer polvo)
+    const bgA = scene.colA[0] + scene.colA[1] + scene.colA[2], bgB = scene.colB[0] + scene.colB[1] + scene.colB[2]
+    const lum = THREE.MathUtils.lerp(bgA, bgB, scene.ink) / 3 * (1 - scene.night * 0.8)
+    const air = THREE.MathUtils.smoothstep(lum, 0.2, 0.8)
+    this.partMat.uniforms.uAlpha.value = 0.03 + 0.6 * air
+    ;(this.bubbles.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 0.04 + 0.9 * air
 
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()

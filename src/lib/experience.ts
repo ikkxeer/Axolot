@@ -271,7 +271,6 @@ export function initExperience(world: World, reduced: boolean): Experience {
         const name = split(p.querySelector('.flavor-name')!, 'lines,chars', 'lines')
         gsap.from(name.chars, { yPercent: 110, duration: 1.1, ease: EASE.silk, stagger: 0.04, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 70%', toggleActions: 'play none none reverse' } })
         gsap.from(p.querySelector('.facts'), { y: 60, autoAlpha: 0, duration: 1.1, ease: EASE.silk, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 55%', toggleActions: 'play none none reverse' } })
-        gsap.from(p.querySelector('.flavor-sticker'), { scale: 0, rotate: -90, duration: 1, ease: 'elastic.out(1, 0.5)', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 50%', toggleActions: 'play none none reverse' } })
       })
     }
 
