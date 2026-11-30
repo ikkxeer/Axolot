@@ -300,6 +300,11 @@ function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(m
         sp = mix(sp, legMarks() * 0.72, vMask.w);
         base = mix(base, mix(uBody, uGill, 0.65), sp * uSpots * (1.0 - vMask.x * 0.77));
         base = mix(base, mix(uBody, uGill, 0.40), vMask.y * 0.38);
+        float pigment = n3(vModel * 17.0) - 0.5;
+        base *= 1.0 + vec3(0.034, 0.071, 0.053) * pigment;
+        // Borde rosado de la mucosa en la transición hacia el interior.
+        float lip = smoothstep(0.0003, 0.004, vMask.z) * (1.0 - smoothstep(0.005, 0.014, vMask.z));
+        base = mix(base, mix(uGill, uBody, 0.42), lip * 0.40);
         float mouth = smoothstep(0.001, 0.010, vMask.z);
         float tongue = oval(vec2(vModel.z, vModel.y + 0.165), vec2(0.148, 0.049), 0.0);
         tongue *= smoothstep(0.82, 0.94, vModel.x);
@@ -320,7 +325,7 @@ function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(m
       color = `
         float root = smoothstep(0.0, 0.46, vGill.x);
         vec3 stem = mix(mix(uBody, uGill, 0.34), uGill, root * 0.78);
-        vec3 fringe = mix(uGill * 0.76, mix(uGill, uBody, 0.48), smoothstep(0.22, 1.0, vGill.w));
+        vec3 fringe = mix(uGill * 0.69, mix(uGill, uBelly, 0.42), smoothstep(0.22, 1.0, vGill.w));
         diffuseColor.rgb = mix(stem, fringe, step(0.15, vGill.w));`
       extra = `
         float ndv = max(0.0, dot(normal, normalize(vViewPosition)));
@@ -333,11 +338,15 @@ function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(m
         vec3 pearl = mix(uBody, vec3(0.59, 0.49, 0.78), 0.66);
         float tip = smoothstep(0.80, 0.99, u);
         vec3 base = mix(root, pearl, max(tip * 0.72, smoothstep(0.01, 0.74, w)));
-        float veins = u * 22.0 + 0.58 * w * w + 0.16 * sin(u * 37.0 + w * 3.7);
+        float veins = u * 17.0 + 0.90 * w * w + 0.23 * sin(u * 32.0 + w * 3.1);
+        float split = smoothstep(0.28, 0.78, w);
+        float branchDist = abs(fract(veins - split * 0.34) - 0.5);
+        float branch = (1.0 - smoothstep(0.018, 0.11 + fwidth(veins), branchDist)) * split;
         float vein = 1.0 - smoothstep(0.02, 0.18, abs(fract(veins) - 0.5));
-        float taper = smoothstep(0.06, 0.23, w) * (1.0 - smoothstep(0.58, 0.97, w));
+        vein = max(vein, branch * 0.58);
+        float taper = smoothstep(0.06, 0.23, w) * (1.0 - smoothstep(0.68, 0.995, w));
         float edge = smoothstep(0.87, 1.0, w);
-        diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.30), vein * taper * (0.25 + 0.14 * sin(u * 44.0) * sin(u * 44.0)));
+        diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.30), vein * taper * (0.40 + 0.16 * sin(u * 44.0) * sin(u * 44.0)));
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBody, vec3(0.81, 0.72, 1.0), 0.65), edge * 0.72);
         diffuseColor.a = mix(0.73 - tip * 0.16, 0.54, smoothstep(0.0, 0.66, w)) + edge * 0.25;`
       extra = `

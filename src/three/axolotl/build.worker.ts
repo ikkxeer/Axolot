@@ -174,7 +174,9 @@ function buildFin() {
       const tip = surface + side * height
       for (let r = 0; r < rows; r++) {
         const w = r / (rows - 1)
-        P.push(x, root + (tip - root) * w, z + side * height * 0.16 * Math.sin(w * Math.PI * 0.8))
+        const pleat = Math.sin(2 * Math.PI * (u * 8 + 0.36 * w * w)) * w * w
+        const camber = 0.16 * Math.sin(w * Math.PI * 0.8) + 0.076 * pleat
+        P.push(x, root + (tip - root) * w, z + side * height * camber)
         V.push(w, u)
       }
     }
