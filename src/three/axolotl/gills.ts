@@ -41,6 +41,8 @@ function tube(buf: Buf, curve: THREE.Curve<THREE.Vector3>, segs: number, radial:
 }
 
 export function buildGills(): THREE.BufferGeometry {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
   const buf: Buf = { pos: [], nor: [], gill: [], idx: [] }
   const tan = new THREE.Vector3(), P = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3()
 
@@ -51,20 +53,21 @@ export function buildGills(): THREE.BufferGeometry {
       tube(buf, stalk, 26, 9, 0.042, 0.013, (t) => [t, phase, side, 0])
 
       const lat = new THREE.Vector3(0, 0, side)
-      const n = 21
+      const n = 28
       for (let i = 0; i < n; i++) {
-        const t = 0.14 + (i / (n - 1)) * 0.84
+        const t = 0.12 + (i / (n - 1)) * 0.86
         stalk.getPointAt(t, P)
         stalk.getTangentAt(t, tan)
         W.crossVectors(tan, lat).normalize()
         for (const s of [1, -1]) {
-          const len = 0.1 * (1 - 0.62 * t) + 0.028 + (i % 2) * 0.008
-          D.copy(W).multiplyScalar(s).addScaledVector(tan, 0.5).addScaledVector(lat, 0.18).normalize()
+          const len = (0.105 * (1 - 0.6 * t) + 0.03) * (0.82 + rnd() * 0.36)
+          const fph = phase + rnd() * 2.4
+          D.copy(W).multiplyScalar(s).addScaledVector(tan, 0.45 + rnd() * 0.2).addScaledVector(lat, 0.1 + rnd() * 0.18).normalize()
           const a = P.clone()
           const b = P.clone().addScaledVector(D, len * 0.55)
-          const c = P.clone().addScaledVector(D, len).addScaledVector(tan, len * 0.35)
+          const c = P.clone().addScaledVector(D, len).addScaledVector(tan, len * (0.3 + rnd() * 0.15)).addScaledVector(W, s * len * 0.12)
           const f = new THREE.QuadraticBezierCurve3(a, b, c)
-          tube(buf, f, 5, 5, 0.0135 * (1 - 0.3 * t), 0.0045, (u) => [t + u * 0.06, phase, side, 0.4 + u * 0.6])
+          tube(buf, f, 6, 5, 0.0125 * (1 - 0.3 * t), 0.004, (u) => [t + u * 0.06, fph, side, 0.4 + u * 0.6])
         }
       }
     })

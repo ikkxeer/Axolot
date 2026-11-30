@@ -18,7 +18,9 @@ export default function App() {
   const exp = useRef<Experience | null>(null)
 
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // La experiencia completa se muestra siempre, aunque el sistema pida menos movimiento
+    // (p. ej. Windows con "Efectos de animación" desactivado). Versión reducida: ?reducido
+    const reduced = new URLSearchParams(window.location.search).has('reducido')
     document.documentElement.classList.toggle('reduced', reduced)
     scene.reduced = reduced
     history.scrollRestoration = 'manual'

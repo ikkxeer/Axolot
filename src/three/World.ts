@@ -150,7 +150,7 @@ export class World {
 
   private onDown = (e: PointerEvent) => {
     const c = this.screenOf(this.axo.group.position)
-    if (Math.hypot(c.x - e.clientX, c.y - e.clientY) < window.innerHeight * 0.2 && scene.hide < 0.5) this.poke()
+    if (Math.hypot(c.x - e.clientX, c.y - e.clientY) < window.innerHeight * 0.2 && this.view.hide < 0.5) this.poke()
   }
 
   /** Un toque: el ajolote se agita contento. */
@@ -183,6 +183,13 @@ export class World {
     U.uSpots.value = a.spots + (b.spots - a.spots) * f
   }
 
+  /** Encuadre que se ve: persigue al de scroll con inercia, nunca salta. */
+  private view = { ...scene.pose, orbit: 0, turn: 0, hide: 0 }
+  private viewInit = false
+  private lastPos = new THREE.Vector3()
+  private lastRy = 0
+  private vel = { x: 0, y: 0 }
+
   private frames = 0
   private acc = 0
 
@@ -200,40 +207,60 @@ export class World {
     const spd = Math.hypot(scene.mouse[0] - mx, scene.mouse[1] - my) / Math.max(dt, 1e-3)
     scene.mouseVel += (Math.min(spd * 0.18, 1) - scene.mouseVel) * (1 - Math.pow(0.02, dt))
 
-    // cámara y encuadre
-    const P = scene.pose
+    // cámara y encuadre, amortiguados (muelle exponencial independiente de los fps)
+    const V = this.view
+    if (!this.viewInit) { Object.assign(V, scene.pose, { orbit: scene.orbit, turn: scene.turn, hide: scene.hide }); this.viewInit = true }
+    const kp = 1 - Math.exp(-dt * 5.5)
+    for (const key of Object.keys(scene.pose) as (keyof typeof scene.pose)[]) V[key] += (scene.pose[key] - V[key]) * kp
+    V.orbit += (scene.orbit - V.orbit) * kp
+    V.turn += (scene.turn - V.turn) * kp
+    V.hide += (scene.hide - V.hide) * (1 - Math.exp(-dt * 7))
+    const P = V
     const w = window.innerWidth, h = window.innerHeight
     const aspect = w / h
     const portrait = aspect < 1
     const distMul = portrait ? Math.max(1, (1.55 / Math.max(aspect, 0.42)) * 0.62) : aspect < 1.3 ? 1.18 : 1
-    const az = P.az + scene.orbit
+    const az = P.az + V.orbit
     const dist = P.dist * distMul
     this.camera.position.set(Math.sin(az) * Math.cos(P.el) * dist, Math.sin(P.el) * dist, Math.cos(az) * Math.cos(P.el) * dist)
     this.camera.lookAt(0, 0, 0)
 
     const g = this.axo.group
     const reveal = scene.reveal
-    const s = P.s * (0.35 + 0.65 * reveal) * (1 - scene.hide)
+    const s = P.s * (0.35 + 0.65 * reveal) * (1 - V.hide)
     g.visible = s > 0.002
     g.scale.setScalar(Math.max(s, 0.0001))
-    g.position.set(
-      portrait ? P.x * 0.15 : P.x * (aspect < 1.3 ? 0.7 : 1),
-      P.y + Math.sin(t * 1.1) * 0.06 - (1 - reveal) * 0.9 + (portrait ? -0.35 : 0),
-      P.z,
+    // deriva orgánica (dos frecuencias no armónicas) + alabeo según la velocidad
+    const tx = portrait ? P.x * 0.15 : P.x * (aspect < 1.3 ? 0.7 : 1)
+    const ty = P.y - (1 - reveal) * 0.9 + (portrait ? -0.35 : 0)
+    const wx = Math.sin(t * 0.37) * 0.07 + Math.sin(t * 0.83 + 1.3) * 0.03
+    const wy = Math.sin(t * 0.61) * 0.05 + Math.sin(t * 1.27 + 0.4) * 0.025
+    g.position.set(tx + wx, ty + wy, P.z + Math.sin(t * 0.29) * 0.08)
+    const vx = (g.position.x - this.lastPos.x) / Math.max(dt, 1e-3)
+    const vy = (g.position.y - this.lastPos.y) / Math.max(dt, 1e-3)
+    this.lastPos.copy(g.position)
+    this.vel.x += (THREE.MathUtils.clamp(vx, -3, 3) - this.vel.x) * (1 - Math.pow(0.03, dt))
+    this.vel.y += (THREE.MathUtils.clamp(vy, -3, 3) - this.vel.y) * (1 - Math.pow(0.03, dt))
+    const ry = P.ry + V.turn + Math.sin(t * 0.45) * 0.07 + Math.sin(t * 0.21) * 0.05
+    g.rotation.set(
+      P.rx + Math.sin(t * 0.7) * 0.025 - this.vel.x * 0.12,
+      ry,
+      P.rz + Math.sin(t * 0.9) * 0.025 + this.vel.y * 0.18 - this.vel.x * 0.05,
     )
-    g.rotation.set(P.rx + Math.sin(t * 0.7) * 0.03, P.ry + scene.turn + Math.sin(t * 0.45) * 0.08, P.rz + Math.sin(t * 0.9) * 0.03)
+    const turnRate = (ry - this.lastRy) / Math.max(dt, 1e-3)
+    this.lastRy = ry
 
     // el ajolote mira al cursor y abre las branquias si te acercas
     const c = this.screenOf(g.position)
     const near = Math.hypot(c.x - scene.pointerPx[0], c.y - scene.pointerPx[1]) < h * 0.24 ? 1 : 0
     this.boost = Math.max(0, this.boost - dt * 0.7)
-    const look = { x: (scene.pointerPx[0] - c.x) / (w * 0.5), y: -(scene.pointerPx[1] - c.y) / (h * 0.5) }
-    if (scene.pointerPx[0] < 0) { look.x = 0; look.y = 0 }
+    let look: { x: number; y: number } | null = { x: (scene.pointerPx[0] - c.x) / (w * 0.5), y: -(scene.pointerPx[1] - c.y) / (h * 0.5) }
+    if (scene.pointerPx[0] < 0) look = null
     // el giro del cuerpo invierte el sentido aparente: corrige según hacia dónde mira el hocico
     const facing = Math.cos(g.rotation.y + az)
-    look.x *= facing >= 0 ? 1 : -1
+    if (look) look.x *= facing >= 0 ? 1 : -1
     this.applySkin()
-    this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9), Math.max(near * 0.8, this.boost))
+    this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)), Math.max(near * 0.8, this.boost), THREE.MathUtils.clamp(turnRate, -3, 3))
 
     // capas
     const bu = this.bgMat.uniforms

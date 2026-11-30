@@ -68,7 +68,9 @@ export function parts(x: number, y: number, z: number, out: Parts): Parts {
   const az = Math.abs(z)
 
   // tronco + cabeza ancha y aplanada + hocico redondo
-  const torso = ell(x - 0.02, y, z, 0.6, 0.2, 0.245)
+  // tronco con algo de vientre
+  let torso = ell(x - 0.02, y, z, 0.6, 0.208, 0.248)
+  torso = smin(torso, ell(x - 0.02, y + 0.055, z, 0.5, 0.16, 0.235), 0.08)
   const head = ell(x - 0.63, y - 0.005, z, 0.33, 0.18, 0.335)
   const snout = ell(x - 0.8, y + 0.018, z, 0.19, 0.138, 0.262)
   let d = smin(torso, smin(head, snout, 0.09), 0.14)
@@ -77,8 +79,13 @@ export function parts(x: number, y: number, z: number, out: Parts): Parts {
   const tail = cone(x, y * 1.12, z * 1.6, -0.34, 0, 0, -1.62, 0.025, 0, 0.2, 0.012) / 1.6
   d = smin(d, tail, 0.2)
 
-  // relieve de los ojos
+  // relieve de los ojos y arco de las cejas
   d = smin(d, sph(x - 0.79, y - 0.1, az - 0.198, 0.052), 0.05)
+  d = smin(d, ell(x - 0.755, y - 0.14, az - 0.165, 0.07, 0.03, 0.05), 0.045)
+  // labio inferior algo más lleno: da volumen a la sonrisa
+  d = smin(d, ell(x - 0.82, y + 0.075, z, 0.16, 0.06, 0.23), 0.05)
+  // carrillos en la comisura
+  d = smin(d, sph(x - 0.74, y + 0.04, az - 0.255, 0.05), 0.06)
 
   const core = d
 
@@ -93,7 +100,7 @@ export function parts(x: number, y: number, z: number, out: Parts): Parts {
   const yc = -0.052 + 0.55 * z * z
   let groove = sqrt((x - xc) * (x - xc) + (y - yc) * (y - yc)) - 0.014
   groove += max(0, az - 0.225) * 3
-  d = smax(d, -groove, 0.006) // surco apenas insinuado: la línea se dibuja en el shader
+  // (la boca se dibuja y se hunde en el shader: más limpia que tallarla en la malla)
 
   // fosas nasales
   d = smax(d, -sph(x - 0.968, y - 0.04, az - 0.075, 0.011), 0.007)

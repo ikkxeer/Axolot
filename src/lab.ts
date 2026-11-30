@@ -32,6 +32,8 @@ const SK = [
 axo.setSkin(SK[+(q.get('skin') ?? 0)])
 let t = +(q.get('t') ?? 1.0)
 axo.ready.then(() => {
-  for (let i = 0; i < 3; i++) { axo.update(1 / 60, t, { x: +(q.get('lx') ?? 0), y: 0 }, +(q.get('e') ?? 0.4), 0); renderer.render(scene, cam) }
+  const steps = +(q.get('n') ?? 150)
+  for (let i = 0; i < steps; i++) axo.update(1 / 60, t + i / 60, { x: +(q.get('lx') ?? 0), y: +(q.get('ly') ?? 0) }, +(q.get('e') ?? 0.4), +(q.get('f') ?? 0), +(q.get('turn') ?? 0))
+  renderer.render(scene, cam)
   ;(window as any).__ready = true
 })

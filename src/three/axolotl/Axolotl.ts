@@ -57,6 +57,8 @@ export class Axolotl {
     bg.setAttribute('aMask', new THREE.BufferAttribute(data.body.mask, 4))
     bg.setAttribute('aAnim', new THREE.BufferAttribute(data.body.anim, 4))
     bg.setAttribute('aPivot', new THREE.BufferAttribute(data.body.pivot, 3))
+    bg.setAttribute('aLeg2', new THREE.BufferAttribute(data.body.leg2, 4))
+    bg.setAttribute('aLeg3', new THREE.BufferAttribute(data.body.leg3, 4))
     bg.setIndex(new THREE.BufferAttribute(data.body.index, 1))
     bg.computeBoundingSphere()
     const body = new THREE.Mesh(bg, mats.body)
@@ -82,7 +84,7 @@ export class Axolotl {
     const [ex, ey, ez] = data.eye as number[]
     const eyes: THREE.BufferGeometry[] = []
     for (const s of [1, -1]) {
-      const g = new THREE.SphereGeometry(0.043, 28, 20)
+      const g = new THREE.SphereGeometry(0.039, 32, 24)
       g.translate(ex, ey, ez * s)
       const n = g.attributes.position.count
       g.setAttribute('aCenter', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [ex, ey, ez * s][i % 3]), 3))
@@ -133,24 +135,64 @@ export class Axolotl {
     this.U.uSpots.value = c.spots
   }
 
-  /** dt en segundos. look: dirección del cursor (-1..1). energy: nado 0..1. */
-  update(dt: number, time: number, look: { x: number; y: number }, energy: number, flare: number) {
+  private yawPrev = 0
+  private headVel = 0
+  private bend = 0
+  private gulpT = 4
+  private gulpV = 0
+  private curious = { x: 0, y: 0, tx: 0, ty: 0, t: 0 }
+
+  /**
+   * dt en segundos. look: dirección del cursor (-1..1, o null si no hay cursor).
+   * energy: nado 0..1. flare: branquias abiertas 0..1. turnRate: giro del cuerpo (rad/s).
+   */
+  update(dt: number, time: number, look: { x: number; y: number } | null, energy: number, flare: number, turnRate = 0) {
     const U = this.U
+    const M = THREE.MathUtils
     U.uTime.value = time
-    this.swimPhase += dt * (2.2 + energy * 2.6)
+    this.swimPhase += dt * (2.0 + energy * 3.0)
     U.uSwimPhase.value = this.swimPhase
-    U.uSwim.value = 0.45 + energy * 0.75
-    U.uPaddle.value = 0.25 + energy * 0.5
-    const k = 1 - Math.pow(0.004, dt)
-    this.yaw += (THREE.MathUtils.clamp(look.x, -1, 1) * 0.42 - this.yaw) * k
-    this.pitch += (THREE.MathUtils.clamp(look.y, -1, 1) * 0.2 - this.pitch) * k
+    U.uSwim.value = 0.4 + energy * 0.8
+    U.uPaddle.value = 0.3 + energy * 0.45
+    U.uTuck.value += (M.smoothstep(energy, 0.5, 0.9) - U.uTuck.value) * (1 - Math.pow(0.05, dt))
+
+    // curiosidad: sin cursor, mira a su alrededor por su cuenta
+    const c = this.curious
+    c.t -= dt
+    if (c.t < 0) { c.tx = (Math.random() - 0.5) * 1.4; c.ty = (Math.random() - 0.5) * 0.8; c.t = 1.5 + Math.random() * 3 }
+    c.x += (c.tx - c.x) * (1 - Math.pow(0.15, dt))
+    c.y += (c.ty - c.y) * (1 - Math.pow(0.15, dt))
+    const lx = look ? M.clamp(look.x, -1, 1) : c.x
+    const ly = look ? M.clamp(look.y, -1, 1) : c.y
+
+    const k = 1 - Math.pow(0.006, dt)
+    this.yaw += (lx * 0.45 - this.yaw) * k
+    this.pitch += (ly * 0.22 - this.pitch) * k
     U.uHeadYaw.value = this.yaw
     U.uHeadPitch.value = this.pitch
-    U.uGillFlare.value += (flare - U.uGillFlare.value) * (1 - Math.pow(0.02, dt))
+    U.uHeadRoll.value = Math.sin(time * 0.7) * 0.05 + Math.sin(time * 1.9) * 0.02 - this.yaw * 0.15
+    const hv = (this.yaw - this.yawPrev) / Math.max(dt, 1e-3)
+    this.yawPrev = this.yaw
+    this.headVel += (hv - this.headVel) * (1 - Math.pow(0.02, dt))
+    U.uHeadVel.value = M.clamp(this.headVel, -2, 2)
+    U.uEyeLook.value.set(lx * 0.6, ly * 0.6)
 
-    // parpadeo
+    // el cuerpo se curva hacia donde gira (y un poco hacia donde mira)
+    this.bend += (M.clamp(turnRate * 0.7 - this.yaw * 0.5, -0.9, 0.9) - this.bend) * (1 - Math.pow(0.03, dt))
+    U.uBend.value = this.bend
+
+    U.uGillFlare.value += (flare - U.uGillFlare.value) * (1 - Math.pow(0.02, dt))
+    U.uBreath.value = 1
+
+    // bocanada ocasional
+    this.gulpT -= dt
+    if (this.gulpT < 0) { this.gulpV = 1; this.gulpT = 4 + Math.random() * 6 }
+    this.gulpV = Math.max(0, this.gulpV - dt * 1.6)
+    U.uGulp.value = Math.sin(this.gulpV * Math.PI) ** 2
+
+    // parpadeo (a veces doble)
     this.blinkT -= dt
-    if (this.blinkT < 0) { this.blinkV = 1; this.blinkT = 2.5 + Math.random() * 4 }
+    if (this.blinkT < 0) { this.blinkV = 1; this.blinkT = Math.random() < 0.2 ? 0.25 : 2.5 + Math.random() * 4 }
     this.blinkV = Math.max(0, this.blinkV - dt * 7)
     U.uBlink.value = Math.sin(this.blinkV * Math.PI)
 

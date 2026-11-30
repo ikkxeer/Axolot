@@ -78,6 +78,8 @@ function buildBody(h: number) {
   const mask = new Float32Array(count * 4) // vientre, mejilla, boca, dedos
   const anim = new Float32Array(count * 4) // cabeza, pata, fase, -
   const pivot = new Float32Array(count * 3)
+  const leg2 = new Float32Array(count * 4) // codo (xyz) + peso del antebrazo
+  const leg3 = new Float32Array(count * 4) // muñeca (xyz) + peso de los dedos
   const e = 0.0035
   const pr: Parts = { d: 0, core: 0, legs: 0, front: 0, groove: 0 }
   for (let q = 0; q < count; q++) {
@@ -111,8 +113,16 @@ function buildBody(h: number) {
     const headW = smooth(0.26, 0.56, x) * (1 - legW)
     // marcha en diagonal: delantera izq. con trasera dcha.
     const phase = (isFront ? 0 : Math.PI) + (side > 0 ? 0 : Math.PI)
-    anim.set([headW, legW, phase, 0], q * 4)
+    anim.set([headW, legW, phase, isFront ? 1 : 0], q * 4)
     pivot.set([L.s[0], L.s[1], L.s[2] * side], q * 3)
+    // articulaciones: proyección sobre el eje hombro→muñeca
+    const az = Math.abs(z)
+    const dx = L.w[0] - L.s[0], dy = L.w[1] - L.s[1], dz = L.w[2] - L.s[2]
+    const tt = ((x - L.s[0]) * dx + (y - L.s[1]) * dy + (az - L.s[2]) * dz) / (dx * dx + dy * dy + dz * dz)
+    const lowerW = legW * smooth(0.38, 0.6, tt)
+    const toeW = legW * smooth(0.035, 0.085, Math.hypot(x - L.w[0] - 0.02, az - L.w[2] - 0.012)) * smooth(0.75, 0.95, tt)
+    leg2.set([L.e[0], L.e[1], L.e[2] * side, lowerW], q * 4)
+    leg3.set([L.w[0] + 0.02, L.w[1], (L.w[2] + 0.012) * side, toeW], q * 4)
   }
 
   // corrige la orientación de cada triángulo con el gradiente
@@ -125,7 +135,7 @@ function buildBody(h: number) {
     const dot = fx * (N[a] + N[b] + N[c]) + fy * (N[a + 1] + N[b + 1] + N[c + 1]) + fz * (N[a + 2] + N[b + 2] + N[c + 2])
     if (dot < 0) { const tmp = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = tmp }
   }
-  return { position: P, normal: N, index: I, mask, anim, pivot }
+  return { position: P, normal: N, index: I, mask, anim, pivot, leg2, leg3 }
 }
 
 /** Busca el borde del cuerpo en vertical (z = 0) entre y=from y y=to. */
@@ -182,7 +192,7 @@ function eyeCenter() {
   const ox = 0.795, oy = 0.105
   let z = 0.0
   while (z < 0.5 && sdf(ox, oy, z) < 0) z += 0.002
-  return [ox, oy, z - 0.016]
+  return [ox, oy, z - 0.02]
 }
 
 self.onmessage = (ev: MessageEvent<{ res: number }>) => {
@@ -192,7 +202,7 @@ self.onmessage = (ev: MessageEvent<{ res: number }>) => {
   const eye = eyeCenter()
   const ms = performance.now() - t0
   ;(self as unknown as Worker).postMessage({ body, fin, eye, ms }, [
-    body.position.buffer, body.normal.buffer, body.index.buffer, body.mask.buffer, body.anim.buffer, body.pivot.buffer,
+    body.position.buffer, body.normal.buffer, body.index.buffer, body.mask.buffer, body.anim.buffer, body.pivot.buffer, body.leg2.buffer, body.leg3.buffer,
     fin.position.buffer, fin.fin.buffer, fin.index.buffer,
   ])
 }
