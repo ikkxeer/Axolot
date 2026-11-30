@@ -21,10 +21,10 @@ export function makeUniforms() {
     uGulp: { value: 0 }, // bocanada
     uBlink: { value: 0 },
     uEyeLook: { value: new THREE.Vector2() },
-    uBody: { value: new THREE.Color('#F8A9C2') },
-    uBelly: { value: new THREE.Color('#FFDFC9') },
-    uGill: { value: new THREE.Color('#EA4E81') },
-    uSpots: { value: 0.9 },
+    uBody: { value: new THREE.Color('#F7A4C1') },
+    uBelly: { value: new THREE.Color('#FDEBD5') },
+    uGill: { value: new THREE.Color('#F45D91') },
+    uSpots: { value: 1.0 },
     uCaustic: { value: 0.5 },
   }
 }
@@ -166,10 +166,11 @@ float headMarks(){
     `mark = max(mark, oval(uv - vec2(${x}, ${y}), vec2(${rx}, ${ry}), ${turn}));`).join('\n')}
   float forehead = mark * smoothstep(${HEAD.x - 0.04}, ${HEAD.x + 0.09}, vModel.x);
   vec2 top = vec2(vModel.x, abs(vModel.z));
-  float crown = oval(top - vec2(0.57, 0.014), vec2(0.047, 0.076), -0.04);
-  crown = max(crown, oval(top - vec2(0.51, 0.159), vec2(0.042, 0.062), 0.36));
-  crown = max(crown, oval(top - vec2(0.65, 0.18), vec2(0.025, 0.033), 0.52));
-  return max(forehead, crown * smoothstep(0.28, 0.36, vModel.y));
+  float crown = oval(top - vec2(0.58, 0.014), vec2(0.062, 0.092), -0.04);
+  crown = max(crown, oval(top - vec2(0.50, 0.168), vec2(0.056, 0.074), 0.36));
+  crown = max(crown, oval(top - vec2(0.67, 0.175), vec2(0.036, 0.046), 0.52));
+  crown = max(crown, oval(top - vec2(0.75, 0.075), vec2(0.032, 0.042), -0.18));
+  return max(forehead, crown * smoothstep(0.26, 0.35, vModel.y));
 }
 float backMarks(){
   float x = vModel.x;
@@ -295,77 +296,77 @@ function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(m
       fhead = 'varying vec4 vMask;' + SKIN
       color = `
         float crown = smoothstep(0.02, 0.34, vModel.y) * (1.0 - vMask.x);
-        vec3 base = mix(mix(uBody, uGill, crown * 0.12), uBelly, vMask.x * 0.91);
+        vec3 base = mix(mix(uBody, uGill, crown * 0.10), uBelly, vMask.x * 0.90);
         float sp = max(headMarks(), backMarks());
-        sp = mix(sp, legMarks() * 0.72, vMask.w);
-        base = mix(base, mix(uBody, uGill, 0.65), sp * uSpots * (1.0 - vMask.x * 0.77));
-        base = mix(base, mix(uBody, uGill, 0.40), vMask.y * 0.38);
+        sp = mix(sp, legMarks() * 0.78, vMask.w);
+        base = mix(base, mix(uBody, uGill, 0.86), sp * uSpots * (1.0 - vMask.x * 0.78));
+        base = mix(base, mix(uBody, uGill, 0.48), vMask.y * 0.42);
         float pigment = n3(vModel * 17.0) - 0.5;
-        base *= 1.0 + vec3(0.034, 0.071, 0.053) * pigment;
+        base *= 1.0 + vec3(0.028, 0.056, 0.042) * pigment;
         // Borde rosado de la mucosa en la transición hacia el interior.
         float lip = smoothstep(0.0003, 0.004, vMask.z) * (1.0 - smoothstep(0.005, 0.014, vMask.z));
-        base = mix(base, mix(uGill, uBody, 0.42), lip * 0.40);
+        base = mix(base, mix(uGill, uBody, 0.38), lip * 0.44);
         float mouth = smoothstep(0.001, 0.010, vMask.z);
-        float tongue = oval(vec2(vModel.z, vModel.y + 0.165), vec2(0.148, 0.049), 0.0);
-        tongue *= smoothstep(0.82, 0.94, vModel.x);
-        vec3 inside = mix(vec3(0.038, 0.004, 0.010), vec3(0.81, 0.088, 0.135), tongue);
+        float tongue = oval(vec2(vModel.z, vModel.y + 0.160), vec2(0.162, 0.058), 0.0);
+        tongue *= smoothstep(0.80, 0.93, vModel.x);
+        vec3 inside = mix(vec3(0.22, 0.030, 0.058), vec3(0.88, 0.22, 0.28), tongue);
         diffuseColor.rgb = mix(base, inside, mouth);`
-      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.00039);'
+      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.00034);'
       extra = `
         float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-        // Reflejo ancho de una fuente difusa sobre la piel húmeda.
-        float softbox = pow(max(0.0, dot(normal, normalize(vec3(-0.24, 0.48, 0.84)))), 5.0);
-        outgoingLight += vec3(0.33, 0.235, 0.24) * softbox;
+        // Brillo suave y cálido sin lavar las manchas de la frente.
+        float softbox = pow(max(0.0, dot(normal, normalize(vec3(-0.24, 0.48, 0.84)))), 6.0);
+        outgoingLight += vec3(0.18, 0.125, 0.145) * softbox;
         float outside = 1.0 - mouth;
-        outgoingLight = mix(mix(inside, outgoingLight * 0.70, 0.44), outgoingLight, outside);
-        outgoingLight += mix(uBody, uGill, 0.54) * pow(1.0 - ndv, 2.5) * 0.16 * outside;
-        outgoingLight += vec3(1.0, 0.90, 0.91) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.22 * (1.0 - vMask.x) * outside;`
+        outgoingLight = mix(mix(inside, outgoingLight * 0.76, 0.48), outgoingLight, outside);
+        outgoingLight += mix(uBody, uGill, 0.45) * pow(1.0 - ndv, 2.3) * 0.22 * outside;
+        outgoingLight += vec3(1.0, 0.92, 0.93) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.20 * (1.0 - vMask.x) * outside;`
     } else if (kind === 'gill') {
       fhead = 'varying vec4 vGill;'
       color = `
-        float root = smoothstep(0.0, 0.46, vGill.x);
-        vec3 stem = mix(mix(uBody, uGill, 0.34), uGill, root * 0.78);
-        vec3 fringe = mix(uGill * 0.69, mix(uGill, uBelly, 0.42), smoothstep(0.22, 1.0, vGill.w));
+        float root = smoothstep(0.0, 0.44, vGill.x);
+        vec3 stem = mix(mix(uBody, uGill, 0.38), uGill, root * 0.72);
+        vec3 fringe = mix(uGill * 0.86, mix(uGill, uBelly, 0.50), smoothstep(0.18, 1.0, vGill.w));
         diffuseColor.rgb = mix(stem, fringe, step(0.15, vGill.w));`
       extra = `
         float ndv = max(0.0, dot(normal, normalize(vViewPosition)));
-        outgoingLight += mix(uGill, uBody, 0.28) * pow(1.0 - ndv, 2.2) * mix(0.17, 0.28, vGill.w);`
+        outgoingLight += mix(uGill, uBody, 0.36) * pow(1.0 - ndv, 2.0) * mix(0.20, 0.34, vGill.w);`
     } else if (kind === 'fin') {
       fhead = 'varying vec2 vFin;'
       color = `
         float w = vFin.x, u = vFin.y;
-        vec3 root = mix(uBody, uGill, 0.38);
-        vec3 pearl = mix(uBody, vec3(0.59, 0.49, 0.78), 0.66);
-        float tip = smoothstep(0.80, 0.99, u);
-        vec3 base = mix(root, pearl, max(tip * 0.72, smoothstep(0.01, 0.74, w)));
-        float veins = u * 17.0 + 0.90 * w * w + 0.23 * sin(u * 32.0 + w * 3.1);
+        vec3 root = mix(uBody, uGill, 0.28);
+        vec3 pearl = mix(uBody, vec3(0.98, 0.86, 0.96), 0.66);
+        float tip = smoothstep(0.78, 0.99, u);
+        vec3 base = mix(root, pearl, max(tip * 0.68, smoothstep(0.02, 0.72, w)));
+        float veins = u * 16.0 + 0.85 * w * w + 0.22 * sin(u * 30.0 + w * 3.1);
         float split = smoothstep(0.28, 0.78, w);
         float branchDist = abs(fract(veins - split * 0.34) - 0.5);
         float branch = (1.0 - smoothstep(0.018, 0.11 + fwidth(veins), branchDist)) * split;
         float vein = 1.0 - smoothstep(0.02, 0.18, abs(fract(veins) - 0.5));
-        vein = max(vein, branch * 0.58);
-        float taper = smoothstep(0.06, 0.23, w) * (1.0 - smoothstep(0.68, 0.995, w));
-        float edge = smoothstep(0.87, 1.0, w);
-        diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.30), vein * taper * (0.40 + 0.16 * sin(u * 44.0) * sin(u * 44.0)));
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBody, vec3(0.81, 0.72, 1.0), 0.65), edge * 0.72);
-        diffuseColor.a = mix(0.73 - tip * 0.16, 0.54, smoothstep(0.0, 0.66, w)) + edge * 0.25;`
+        vein = max(vein, branch * 0.55);
+        float taper = smoothstep(0.06, 0.24, w) * (1.0 - smoothstep(0.68, 0.995, w));
+        float edge = smoothstep(0.86, 1.0, w);
+        diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.42), vein * taper * (0.34 + 0.14 * sin(u * 42.0) * sin(u * 42.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBody, vec3(1.0, 0.95, 1.0), 0.74), edge * 0.78);
+        diffuseColor.a = mix(0.68 - tip * 0.14, 0.48, smoothstep(0.0, 0.66, w)) + edge * 0.28;`
       extra = `
-        float rim = pow(1.0 - max(0.0, dot(normal, normalize(vViewPosition))), 2.5);
-        outgoingLight = mix(outgoingLight, diffuseColor.rgb, 0.58);
-        outgoingLight += diffuseColor.rgb * (rim * 0.12 + smoothstep(0.87, 1.0, vFin.x) * 0.17);`
+        float rim = pow(1.0 - max(0.0, dot(normal, normalize(vViewPosition))), 2.3);
+        outgoingLight = mix(outgoingLight, diffuseColor.rgb, 0.64);
+        outgoingLight += diffuseColor.rgb * (rim * 0.16 + smoothstep(0.86, 1.0, vFin.x) * 0.22);`
     } else {
       fhead = 'varying vec3 vEyeL; varying vec3 vEyeF;'
       color = `
         float f = dot(normalize(vEyeL), vEyeF);
-        diffuseColor.rgb = mix(vec3(0.019, 0.013, 0.024), vec3(0.004, 0.003, 0.008), smoothstep(0.33, 0.90, f));`
+        diffuseColor.rgb = mix(vec3(0.008, 0.006, 0.011), vec3(0.001, 0.001, 0.002), smoothstep(0.30, 0.88, f));`
       extra = `
-        float glint = dot(normal, normalize(vec3(-0.19, 0.46, 0.87)));
-        float reflection = smoothstep(0.890, 0.994, glint);
-        float highlight = smoothstep(0.978, 0.988, glint);
-        float spark = smoothstep(0.996, 0.999, dot(normal, normalize(vec3(0.36, -0.21, 0.91))));
-        outgoingLight += vec3(0.22, 0.205, 0.30) * reflection;
-        outgoingLight = mix(outgoingLight, vec3(1.0, 0.94, 0.89), max(highlight * 0.92, spark * 0.29) * (1.0 - uBlink));
-        outgoingLight = mix(outgoingLight, vec3(0.021, 0.009, 0.017), uExpression.x);`
+        float glint = dot(normal, normalize(vec3(-0.22, 0.48, 0.85)));
+        float reflection = smoothstep(0.920, 0.995, glint);
+        float highlight = smoothstep(0.968, 0.980, glint);
+        float spark = smoothstep(0.992, 0.997, dot(normal, normalize(vec3(0.36, -0.22, 0.91))));
+        outgoingLight += vec3(0.10, 0.10, 0.13) * reflection;
+        outgoingLight = mix(outgoingLight, vec3(1.0, 0.99, 0.99), max(highlight * 0.98, spark * 0.42) * (1.0 - uBlink));
+        outgoingLight = mix(outgoingLight, vec3(0.016, 0.007, 0.012), uExpression.x);`
 
     }
 

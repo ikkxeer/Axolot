@@ -2,11 +2,11 @@ import * as THREE from 'three'
 
 type Point = [number, number, number]
 
-/** Tres pares de tallos, abiertos en abanico detrás de la cara. */
+/** Tres pares de tallos, abiertos en abanico suave detrás de la cara. */
 const STALKS: Point[][] = [
-  [[0.33, 0.19, 0.27], [0.26, 0.35, 0.35], [0.16, 0.53, 0.41], [0.14, 0.669, 0.52], [0.14, 0.684, 0.64]],
-  [[0.35, 0.10, 0.36], [0.32, 0.16, 0.51], [0.25, 0.23, 0.65], [0.28, 0.31, 0.78], [0.30, 0.295, 0.90]],
-  [[0.39, -0.047, 0.36], [0.36, -0.091, 0.49], [0.35, -0.095, 0.64], [0.4, -0.028, 0.79], [0.42, -0.062, 0.88]],
+  [[0.33, 0.20, 0.28], [0.25, 0.36, 0.37], [0.15, 0.54, 0.44], [0.12, 0.68, 0.55], [0.11, 0.70, 0.67]],
+  [[0.35, 0.10, 0.37], [0.30, 0.17, 0.52], [0.23, 0.24, 0.67], [0.24, 0.31, 0.81], [0.26, 0.30, 0.93]],
+  [[0.37, -0.045, 0.37], [0.33, -0.075, 0.51], [0.30, -0.082, 0.66], [0.31, -0.045, 0.80], [0.33, -0.068, 0.89]],
 ]
 
 interface Buf { pos: number[]; nor: number[]; gill: number[]; idx: number[] }
@@ -51,7 +51,7 @@ function tube(
 }
 
 function stalkRadius(t: number) {
-  return (0.067 + 0.015 * Math.sin(Math.PI * t) - 0.054 * t) * Math.sqrt(1 - t ** 12)
+  return (0.072 + 0.016 * Math.sin(Math.PI * t) - 0.056 * t) * Math.sqrt(1 - t ** 12)
 }
 
 export function buildGills(): THREE.BufferGeometry {
@@ -61,37 +61,37 @@ export function buildGills(): THREE.BufferGeometry {
   const tangent = new THREE.Vector3(), point = new THREE.Vector3()
   const across = new THREE.Vector3(), back = new THREE.Vector3(), direction = new THREE.Vector3()
   const rows = [
-    { count: 32, edge: 1, depth: 0.16, length: 1 },
-    { count: 29, edge: -1, depth: -0.12, length: 0.76 },
-    { count: 22, edge: 0.59, depth: -0.76, length: 0.84 },
-    { count: 11, edge: -0.32, depth: -0.83, length: 0.65 },
+    { count: 28, edge: 1, depth: 0.16, length: 1.05 },
+    { count: 24, edge: -1, depth: -0.12, length: 0.80 },
+    { count: 16, edge: 0.59, depth: -0.76, length: 0.86 },
+    { count: 8, edge: -0.32, depth: -0.83, length: 0.68 },
   ]
   for (const side of [1, -1]) {
     STALKS.forEach((points, gi) => {
       const phase = gi * 1.9 + (side > 0 ? 0 : 0.7)
       const stalk = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z * side)))
-      tube(buf, stalk, 36, 14, stalkRadius, (t) => [t, phase, side, 0])
+      tube(buf, stalk, 28, 12, stalkRadius, (t) => [t, phase, side, 0])
 
       const plane = new THREE.Vector3(0.92, 0.12 - 0.24 * gi, (0.33 - 0.10 * gi) * side)
       for (const row of rows) {
         for (let i = 0; i < row.count; i++) {
-          const t = 0.21 + ((i + rnd() * 0.65) / row.count) * 0.78
+          const t = 0.19 + ((i + rnd() * 0.65) / row.count) * 0.80
           stalk.getPointAt(t, point)
           stalk.getTangentAt(t, tangent)
           across.crossVectors(tangent, plane).normalize().multiplyScalar(-side)
           back.crossVectors(across, tangent).normalize().multiplyScalar(-side)
-          const len = (0.042 + 0.108 * Math.sin(Math.PI * t) ** 0.7) * row.length * (0.78 + rnd() * 0.41)
+          const len = (0.046 + 0.114 * Math.sin(Math.PI * t) ** 0.7) * row.length * (0.80 + rnd() * 0.38)
           const r = stalkRadius(t)
           const a = point.clone().addScaledVector(across, r * row.edge * 0.73).addScaledVector(back, r * row.depth)
-          direction.copy(across).multiplyScalar(row.edge).addScaledVector(back, (row.depth + rnd() * 0.40 - 0.20) * 0.60).addScaledVector(tangent, 0.15).normalize()
+          direction.copy(across).multiplyScalar(row.edge).addScaledVector(back, (row.depth + rnd() * 0.40 - 0.20) * 0.60).addScaledVector(tangent, 0.16).normalize()
           const b = a.clone().addScaledVector(direction, len * 0.55)
-          const c = a.clone().addScaledVector(direction, len * 0.78).addScaledVector(tangent, len * (0.62 + rnd() * 0.33))
+          const c = a.clone().addScaledVector(direction, len * 0.78).addScaledVector(tangent, len * (0.62 + rnd() * 0.32))
           // El extremo vuelve hacia el tallo como las barbas de una pluma.
           const shoulder = c.clone().lerp(b, 0.32).addScaledVector(back, len * (0.08 + 0.07 * row.depth))
           const strand = new THREE.CubicBezierCurve3(a, b, shoulder, c)
-          const fullness = (0.011 + rnd() * 0.005) * (1 - 0.24 * t)
+          const fullness = (0.013 + rnd() * 0.005) * (1 - 0.22 * t)
           // Cada filamento comparte la fase del tallo en el punto de unión.
-          tube(buf, strand, 8, 7, (u) => fullness * (0.96 + 0.26 * Math.sin(Math.PI * u) - 0.30 * u) * Math.sqrt(1 - u ** 7), (u) => [t, phase, side, 0.20 + u * 0.80], 1.32)
+          tube(buf, strand, 6, 5, (u) => fullness * (0.96 + 0.26 * Math.sin(Math.PI * u) - 0.28 * u) * Math.sqrt(1 - u ** 7), (u) => [t, phase, side, 0.20 + u * 0.80], 1.35)
         }
       }
     })

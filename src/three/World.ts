@@ -34,6 +34,17 @@ export class World {
   private skinA = new THREE.Color()
   private skinB = new THREE.Color()
   private tmpV = new THREE.Vector3()
+  private tmpM = new THREE.Matrix4()
+  private tmpQ = new THREE.Quaternion()
+  private tmpP = new THREE.Vector3()
+  private tmpS = new THREE.Vector3()
+  private tmpNdc = new THREE.Vector2()
+  private tmpOut = new THREE.Vector3()
+  private tmpWp = new THREE.Vector3()
+  private tmpCenter = new THREE.Vector3()
+  private clipCenter = new THREE.Vector3()
+  private clipCorners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  private clipActive = true
   private coarse: boolean
   private environment: THREE.WebGLRenderTarget
   private destroyed = false
@@ -41,7 +52,7 @@ export class World {
 
   constructor(canvas: HTMLCanvasElement) {
     this.coarse = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760
-    this.dprBase = Math.min(window.devicePixelRatio || 1, this.coarse ? 1.5 : 1.75)
+    this.dprBase = Math.min(window.devicePixelRatio || 1, this.coarse ? 1.35 : 1.65)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(this.dprBase)
     this.renderer.autoClear = false
@@ -91,8 +102,8 @@ export class World {
     this.scene3.add(pts)
 
     // ── burbujas
-    const B = this.coarse ? 18 : 36
-    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({
+    const B = this.coarse ? 16 : 32
+    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), new THREE.ShaderMaterial({
       vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG, transparent: true, depthWrite: false, uniforms: { uAlpha: { value: 1 } },
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }), B)
@@ -143,22 +154,37 @@ export class World {
 
   // ── recorte a la ventana de la portada (el ajolote "vive" dentro hasta que escapa)
   private clipPlanes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()]
+  private emptyClip: THREE.Plane[] = []
   private updateClip() {
-    const w = window.innerWidth, h = window.innerHeight
-    const big = { l: -w, t: -h, r: w * 2, b: h * 2 }
-    let target = big
-    if (scene.followEl && scene.clip > 0.001) {
-      const r = scene.followEl.getBoundingClientRect()
-      const win = { l: r.left + 1, t: r.top + 42, r: r.right - 1, b: r.bottom - 46 }
-      const k = 1 - scene.clip
-      const e = k * k
-      target = { l: win.l + (big.l - win.l) * e, t: win.t + (big.t - win.t) * e, r: win.r + (big.r - win.r) * e, b: win.b + (big.b - win.b) * e }
+    const needClip = Boolean(scene.followEl && scene.clip > 0.001)
+    if (!needClip) {
+      if (this.clipActive) {
+        this.clipActive = false
+        this.axo.setClip(this.emptyClip)
+      }
+      return
     }
+    if (!this.clipActive) {
+      this.clipActive = true
+      this.axo.setClip(this.clipPlanes)
+    }
+    const w = window.innerWidth, h = window.innerHeight
+    const r = scene.followEl!.getBoundingClientRect()
+    const winL = r.left + 1, winT = r.top + 42, winR = r.right - 1, winB = r.bottom - 46
+    const k = 1 - scene.clip
+    const e = k * k
+    const l = winL + (-w - winL) * e
+    const t = winT + (-h - winT) * e
+    const rr = winR + (w * 2 - winR) * e
+    const b = winB + (h * 2 - winB) * e
     const cam = this.camera
-    const at = (x: number, y: number) => new THREE.Vector3((x / w) * 2 - 1, -(y / h) * 2 + 1, 0.5).unproject(cam)
-    const { l, t, r, b } = target
-    const c = at((l + r) / 2, (t + b) / 2)
-    const corners = [at(l, t), at(r, t), at(r, b), at(l, b)]
+    const unproj = (out: THREE.Vector3, x: number, y: number) => out.set((x / w) * 2 - 1, -(y / h) * 2 + 1, 0.5).unproject(cam)
+    const c = unproj(this.clipCenter, (l + rr) * 0.5, (t + b) * 0.5)
+    const corners = this.clipCorners
+    unproj(corners[0], l, t)
+    unproj(corners[1], rr, t)
+    unproj(corners[2], rr, b)
+    unproj(corners[3], l, b)
     for (let i = 0; i < 4; i++) {
       const pl = this.clipPlanes[i].setFromCoplanarPoints(cam.position, corners[i], corners[(i + 1) % 4])
       if (pl.distanceToPoint(c) < 0) pl.negate()
@@ -178,11 +204,10 @@ export class World {
 
   /** Punto del plano z=0 bajo un píxel de pantalla. */
   screenToWorld(px: number, py: number) {
-    const ndc = new THREE.Vector2((px / window.innerWidth) * 2 - 1, -(py / window.innerHeight) * 2 + 1)
-    this.ray.setFromCamera(ndc, this.camera)
-    const out = new THREE.Vector3()
-    this.ray.ray.intersectPlane(this.plane, out)
-    return out
+    this.tmpNdc.set((px / window.innerWidth) * 2 - 1, -(py / window.innerHeight) * 2 + 1)
+    this.ray.setFromCamera(this.tmpNdc, this.camera)
+    this.ray.ray.intersectPlane(this.plane, this.tmpOut)
+    return this.tmpOut
   }
 
   /** Un toque: el ajolote se agita contento. */
@@ -197,8 +222,8 @@ export class World {
   project(key: AnchorKey) {
     const g = this.axo.pivot
     g.updateWorldMatrix(true, false)
-    const wp = ANCHORS[key].clone().applyMatrix4(g.matrixWorld)
-    const center = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld)
+    const wp = this.tmpWp.copy(ANCHORS[key]).applyMatrix4(g.matrixWorld)
+    const center = this.tmpCenter.setFromMatrixPosition(g.matrixWorld)
     const front = wp.distanceTo(this.camera.position) < center.distanceTo(this.camera.position) + 0.25
     const s = this.screenOf(wp)
     return { x: s.x, y: s.y, front }
@@ -267,12 +292,12 @@ export class World {
 
     const g = this.axo.group
     const reveal = scene.reveal
-    const s = P.s * (0.35 + 0.65 * reveal) * (1 - V.hide)
+    const s = P.s * (portrait ? P.ms : 1) * (0.35 + 0.65 * reveal) * (1 - V.hide)
     g.visible = s > 0.002
     g.scale.setScalar(Math.max(s, 0.0001))
     // deriva orgánica (dos frecuencias no armónicas) + alabeo según la velocidad
-    const tx = portrait ? P.x * 0.15 : P.x * (aspect < 1.3 ? 0.7 : 1)
-    const ty = P.y - (1 - reveal) * 0.9 + (portrait ? -0.35 : 0)
+    const tx = portrait ? P.x * 0.12 : P.x * (aspect < 1.3 ? 0.7 : 1)
+    const ty = (portrait ? P.my : P.y) - (1 - reveal) * 0.9
     const wx = Math.sin(t * 0.37) * 0.07 + Math.sin(t * 0.83 + 1.3) * 0.03
     const wy = Math.sin(t * 0.61) * 0.05 + Math.sin(t * 1.27 + 0.4) * 0.025
     let fx = tx, fy = ty
@@ -344,12 +369,17 @@ export class World {
     this.partMat.uniforms.uAlpha.value = 0.03 + 0.6 * air
     ;(this.bubbles.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 0.04 + 0.9 * air
 
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
+    const m = this.tmpM
+    const q = this.tmpQ
+    const bp = this.tmpP
+    const bs = this.tmpS
     for (let i = 0; i < this.bubbles.count; i++) {
-      const [bx, by, r, sp, ph] = this.bubbleData.subarray(i * 5, i * 5 + 5)
+      const o = i * 5
+      const bx = this.bubbleData[o], by = this.bubbleData[o + 1], r = this.bubbleData[o + 2], sp = this.bubbleData[o + 3], ph = this.bubbleData[o + 4]
       const y = ((by + 4 + t * sp + scene.scroll * 0.6) % 8) - 4
-      m.compose(new THREE.Vector3(bx + Math.sin(t * 2 + ph) * 0.06, y, -1.5 + Math.cos(ph) * 2), q, new THREE.Vector3(r, r * (1 + Math.sin(t * 6 + ph) * 0.06), r))
+      bp.set(bx + Math.sin(t * 2 + ph) * 0.06, y, -1.5 + Math.cos(ph) * 2)
+      bs.set(r, r * (1 + Math.sin(t * 6 + ph) * 0.06), r)
+      m.compose(bp, q, bs)
       this.bubbles.setMatrixAt(i, m)
     }
     this.bubbles.instanceMatrix.needsUpdate = true

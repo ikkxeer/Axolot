@@ -10,22 +10,22 @@ import { CHAPTERS, goTo } from '../components/Chrome'
 
 gsap.registerPlugin(ScrollTrigger, SplitText)
 
-const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.6, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, portrait: 0, ...o })
+const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.6, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, portrait: 0, my: 0, ms: 1, ...o })
 
-/** Encuadre del ajolote en cada capítulo (escritorio 16:9; World lo adapta a vertical). */
+/** Encuadre del ajolote en cada capítulo (escritorio 16:9; my/ms adaptan vertical/móvil). */
 const POSES: Record<string, Pose> = {
-  inicio: P({ s: 0.7, portrait: 1, ry: -0.72, el: 0.11, energy: 0.22 }),
-  conocelo: P({ x: 0.05, y: -0.14, s: 0.95, el: 0.16, dist: 6.6, energy: 0.2 }),
-  pixel: P({ x: 1.15, y: -0.22, s: 1.0, energy: 0.4 }),
-  juega: P({ x: -1.4, y: -0.6, s: 0.55, energy: 0.5 }),
-  sabores: P({ x: 1.2, y: -0.12, s: 1.05, energy: 0.35 }),
-  dia: P({ x: -2.0, y: -0.6, s: 0.72, ry: -0.35, energy: 0.55 }),
-  ajustes: P({ x: 1.75, y: -0.22, s: 0.85, ry: -0.95, energy: 0.4 }),
-  adopta: P({ x: 0, y: 0.62, s: 0.6, ry: -0.6, energy: 0.85 }),
+  inicio: P({ s: 0.7, portrait: 1, ry: -0.72, el: 0.11, energy: 0.22, my: -0.25, ms: 0.96 }),
+  conocelo: P({ x: 0.05, y: -0.14, s: 0.95, el: 0.16, dist: 6.6, energy: 0.2, my: 0.18, ms: 0.86 }),
+  pixel: P({ x: 1.15, y: -0.22, s: 1.0, energy: 0.4, my: 0.26, ms: 0.84 }),
+  juega: P({ x: -1.4, y: -0.6, s: 0.55, energy: 0.5, my: 0.2, ms: 0.8 }),
+  sabores: P({ x: 1.2, y: -0.12, s: 1.05, energy: 0.35, my: 0.62, ms: 0.80 }),
+  dia: P({ x: -2.0, y: -0.6, s: 0.72, ry: -0.35, energy: 0.55, my: 0.12, ms: 0.94 }),
+  ajustes: P({ x: 1.75, y: -0.22, s: 0.85, ry: -0.95, energy: 0.4, my: 0.48, ms: 0.82 }),
+  adopta: P({ x: 0, y: 0.62, s: 0.6, ry: -0.6, energy: 0.85, my: 0.68, ms: 0.92 }),
 }
 
 const ORIGINS: [number, number][] = [[0.0, -1.2], [-1.4, 0.8], [1.4, 0.7], [-0.4, -1.1], [1.3, -0.9], [-1.5, -0.3], [0.9, 1.0], [0.0, 0.0]]
-const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy', 'portrait']
+const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy', 'portrait', 'my', 'ms']
 const mixPose = (a: Pose, b: Pose, t: number) => { for (const k of keys) scene.pose[k] = lerp(a[k], b[k], t) }
 const SPOT_ORBIT = [-0.35, 0.55, 0.95, 1.9]
 
@@ -209,15 +209,16 @@ export function initExperience(world: World, reduced: boolean): Experience {
           const dot = sp.querySelector<HTMLElement>('.spot-dot')!
           const card = sp.querySelector<HTMLElement>('.spot-card')!
           const v = vis[k].v
-          const cx = mobile ? w * 0.06 : w * 0.72
-          const cy = mobile ? hh * 0.66 : hh * 0.5
+          const cx = mobile ? w * 0.05 : w * 0.72
+          const cy = mobile ? hh - (card.offsetHeight || 135) - 72 : hh * 0.5
           const ax = pr.x - r.left, ay = pr.y - r.top
           dot.style.transform = `translate(${ax}px, ${ay}px) scale(${v * (pr.front ? 1 : 0.5)})`
           card.style.transform = `translate(${cx}px, ${cy - r.top}px) scale(${0.85 + v * 0.15})`
           card.style.opacity = String(v)
           card.style.visibility = v < 0.01 ? 'hidden' : 'visible'
           // flecha curva dibujada a mano: del punto a la pegatina
-          const ex = mobile ? ax : cx - 14, ey = mobile ? cy - r.top - 10 : cy - r.top + 26
+          const ex = mobile ? Math.min(Math.max(ax, w * 0.15), w * 0.85) : cx - 14
+          const ey = mobile ? cy - r.top - 8 : cy - r.top + 26
           const tx = lerp(ax, ex, v), ty = lerp(ay, ey, v)
           const mx = (ax + tx) / 2, my = Math.min(ay, ty) - 60
           paths[k].setAttribute('d', `M${ax},${ay} Q${mx},${my} ${tx},${ty}`)
@@ -327,7 +328,11 @@ export function initExperience(world: World, reduced: boolean): Experience {
       const sec = chapter('adopta')
       ScrollTrigger.create({
         trigger: sec, start: 'top 10%', end: 'bottom bottom',
-        onUpdate: (self) => { scene.pose.y = lerp(POSES.adopta.y, 2.6, smooth(self.progress)) },
+        onUpdate: (self) => {
+          const t = smooth(self.progress)
+          scene.pose.y = lerp(POSES.adopta.y, 2.6, t)
+          scene.pose.my = lerp(POSES.adopta.my, 2.6, t)
+        },
       })
       const mq = sec.querySelector<HTMLElement>('[data-marquee]')!
       const loop = gsap.to(mq, { xPercent: -50, duration: 22, ease: 'none', repeat: -1 })

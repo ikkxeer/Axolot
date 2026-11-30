@@ -67,13 +67,20 @@ void main(){
   vec2 dm = p - uMouse; float r = length(dm);
   vec2 pw = p + dm / (r + 0.06) * exp(-r * r * 4.0) * (0.012 + uMouseVel * 0.07) * sin(r * 16.0 - uTime * 4.0);
 
-  // cambio de capítulo: burbujas que crecen y se funden
-  float f = bubbleField(pw, uOrigin, uInk);
-  float inside = smoothstep(0.97, 1.03, f);
-  float rim = smoothstep(0.82, 0.97, f) * (1.0 - inside);
-  vec3 a = candy(uColA, pw, 0.0), b = candy(uColB, pw, 3.0);
-  vec3 col = mix(a, b, inside);
-  col = mix(col, mix(uColB, vec3(1.0), 0.35), rim * 0.25);   // borde brillante de la burbuja
+  // cambio de capítulo: omite el campo metaball y el segundo gradiente fuera de transición
+  vec3 col;
+  if (uInk <= 0.001) {
+    col = candy(uColA, pw, 0.0);
+  } else if (uInk >= 0.999) {
+    col = candy(uColB, pw, 3.0);
+  } else {
+    float f = bubbleField(pw, uOrigin, uInk);
+    float inside = smoothstep(0.97, 1.03, f);
+    float rim = smoothstep(0.82, 0.97, f) * (1.0 - inside);
+    vec3 a = candy(uColA, pw, 0.0), b = candy(uColB, pw, 3.0);
+    col = mix(a, b, inside);
+    col = mix(col, mix(uColB, vec3(1.0), 0.35), rim * 0.25);
+  }
 
   // modo noche: el mismo mundo a la luz de la luna
   vec3 night = col * vec3(0.22, 0.18, 0.36) + vec3(0.09, 0.06, 0.17);
@@ -159,11 +166,10 @@ float bayer4(vec2 c){
   float b[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
   return b[i] / 16.0 - 0.5;
 }
-vec3 grade(vec2 uv){
-  vec4 s = texture2D(uScene, uv);
-  vec3 lit = toSRGB(neutral(s.rgb * uExposure));
-  vec3 flat_ = toSRGB(s.rgb);
-  return mix(flat_, lit, clamp(s.a, 0.0, 1.0));
+vec3 gradeSample(vec3 rgb, float alpha){
+  vec3 lit = toSRGB(neutral(rgb * uExposure));
+  vec3 flat_ = toSRGB(rgb);
+  return mix(flat_, lit, clamp(alpha, 0.0, 1.0));
 }
 void main(){
   float pk = smoothstep(0.0, 1.0, uPixel);
@@ -173,7 +179,13 @@ void main(){
   vec2 uv = fc / uRes;
   vec2 cc = uv - 0.5;
   float ab = dot(cc, cc) * 0.006 * (1.0 - pk);
-  vec3 col = vec3(grade(uv + cc * ab).r, grade(uv).g, grade(uv - cc * ab).b);
+  vec4 center = texture2D(uScene, uv);
+  vec3 raw = center.rgb;
+  if (ab > 0.00035) {
+    raw.r = texture2D(uScene, uv + cc * ab).r;
+    raw.b = texture2D(uScene, uv - cc * ab).b;
+  }
+  vec3 col = gradeSample(raw, center.a);
   if (uPixel > 0.001) {
     float lv = mix(64.0, 12.0, pk);
     col = floor(col * (lv - 1.0) + 0.5 + bayer4(floor(gl_FragCoord.xy / cell)) * pk * 0.45) / (lv - 1.0);

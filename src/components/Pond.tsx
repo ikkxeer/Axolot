@@ -133,8 +133,8 @@ export default function Pond() {
     }
 
     const loop = (now: number) => {
+      if (!visible || document.hidden) { raf = 0; return }
       raf = requestAnimationFrame(loop)
-      if (!visible) { last = now; return }
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
       step(dt)
@@ -142,9 +142,13 @@ export default function Pond() {
       uiT += dt
       if (uiT > 0.25) { uiT = 0; setStats({ hunger: st.hunger, mood: st.mood, energy: st.energy }) }
     }
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting })
+    const sync = () => {
+      if (visible && !document.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(loop) }
+      else if ((!visible || document.hidden) && raf) { cancelAnimationFrame(raf); raf = 0 }
+    }
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync() })
     io.observe(c)
-    raf = requestAnimationFrame(loop)
+    document.addEventListener('visibilitychange', sync)
     const click = (e: PointerEvent) => {
       const r = c.getBoundingClientRect()
       const x = ((e.clientX - r.left) / r.width) * W
@@ -152,7 +156,12 @@ export default function Pond() {
     }
     c.addEventListener('pointerdown', click)
     draw()
-    return () => { cancelAnimationFrame(raf); io.disconnect(); c.removeEventListener('pointerdown', click) }
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      io.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+      c.removeEventListener('pointerdown', click)
+    }
   }, [])
 
   const toggleSleep = () => { const v = !sleeping; setSleeping(v); api.current?.sleep(v) }

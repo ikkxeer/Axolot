@@ -151,8 +151,8 @@ function surfaceY(x: number, far: number, mid: number, z: number) {
 }
 
 function buildFin() {
-  const cols = 112, rows = 12
-  const start = -0.27
+  const cols = 96, rows = 11
+  const start = -0.24
   const P: number[] = [], V: number[] = [], idx: number[] = []
   for (const side of [1, -1]) {
     const offset = P.length / 3
@@ -160,22 +160,24 @@ function buildFin() {
       const u = Math.sin(c / (cols - 1) * Math.PI * 0.5)
       const x = start + (FIN_TIP_X - start) * u
       const t = tailT(x)
-      const center = tailY(t) + 0.006 * smooth(0.86, 1, u)
-      const z = tailZ(t) + 0.022 * smooth(0.86, 1, u)
+      const center = tailY(t) + 0.008 * smooth(0.84, 1, u)
+      const z = tailZ(t) + 0.022 * smooth(0.84, 1, u)
       const surface = surfaceY(x, center + side * 0.40, center, z)
-      const wave = 1 + 0.083 * Math.sin(u * 16 - 0.2) + 0.037 * Math.sin(u * 29 + 1.2)
-      const end = Math.max(0, (u - 0.77) / 0.23)
-      const taper = Math.sqrt(Math.max(0, 1 - end * end))
+      // Onda suave y festoneada en el borde de la aleta (como en la hoja de modelo)
+      const wave = 1 + 0.068 * Math.sin(u * 15 - 0.2) + 0.030 * Math.sin(u * 27 + 1.1)
+      // Remate redondeado en gota, evitando el corte cuadrado en la punta
+      const end = Math.max(0, (u - 0.66) / 0.34)
+      const taper = Math.pow(Math.max(0, 1 - end * end), 0.62)
       const height = (side > 0
-        ? 0.306 * smooth(0, 0.64, u)
-        : 0.24 * smooth(0.10, 0.59, u)) * wave * taper
+        ? 0.340 * smooth(0.0, 0.56, u)
+        : 0.215 * smooth(0.14, 0.60, u)) * wave * taper
       // La base queda dentro de la piel y se une a la mitad opuesta en la punta.
-      const root = surface - side * 0.017 * (1 - smooth(0.82, 0.94, u))
+      const root = surface - side * 0.017 * (1 - smooth(0.80, 0.94, u))
       const tip = surface + side * height
       for (let r = 0; r < rows; r++) {
         const w = r / (rows - 1)
-        const pleat = Math.sin(2 * Math.PI * (u * 8 + 0.36 * w * w)) * w * w
-        const camber = 0.16 * Math.sin(w * Math.PI * 0.8) + 0.076 * pleat
+        const pleat = Math.sin(2 * Math.PI * (u * 7.5 + 0.32 * w * w)) * w * w
+        const camber = 0.15 * Math.sin(w * Math.PI * 0.8) + 0.072 * pleat
         P.push(x, root + (tip - root) * w, z + side * height * camber)
         V.push(w, u)
       }
@@ -191,10 +193,10 @@ function buildFin() {
 }
 
 function eyeCenter() {
-  const dir = [0.82, 0.048, 0.615]
+  const dir = [0.805, 0.044, 0.635]
   let t = 0
   while (t < 0.65 && sdf(HEAD.x + dir[0] * t, HEAD.y + dir[1] * t, dir[2] * t) < 0) t += 0.001
-  const inset = t - 0.019
+  const inset = t - 0.016
   const x = HEAD.x + dir[0] * inset, y = HEAD.y + dir[1] * inset, z = dir[2] * inset
   return { x, y, z, yaw: Math.atan2(z / (HEAD.rz ** 2), (x - HEAD.x) / (HEAD.rx ** 2)) }
 }

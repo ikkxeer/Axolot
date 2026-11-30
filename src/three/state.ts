@@ -8,6 +8,9 @@ export interface Pose {
   az: number; el: number; dist: number
   portrait: number
   energy: number
+  /** Desplazamiento vertical y escala extra en pantallas verticales (móvil). */
+  my: number
+  ms: number
 }
 
 /**
@@ -20,7 +23,7 @@ export const scene = {
   ink: 0,
   origin: [0.4, -1.1] as [number, number],
 
-  pose: { x: 0.35, y: -0.05, z: 0, ry: -0.75, rx: 0.06, rz: 0, s: 1, az: 0, el: 0.12, dist: 7, energy: 0.35, portrait: 0 } as Pose,
+  pose: { x: 0.35, y: -0.05, z: 0, ry: -0.75, rx: 0.06, rz: 0, s: 1, az: 0, el: 0.12, dist: 7, energy: 0.35, portrait: 0, my: 0, ms: 1 } as Pose,
   orbit: 0, // giro extra de cámara (Anatomía)
   turn: 0, // giro extra del ajolote (Pieles)
   pixelA: 0,

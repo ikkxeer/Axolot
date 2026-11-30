@@ -110,8 +110,8 @@ export class Axolotl {
     const { x: ex, y: ey, z: ez, yaw } = data.eye
     const eyes: THREE.BufferGeometry[] = []
     for (const s of [1, -1]) {
-      const g = new THREE.SphereGeometry(1, 40, 28)
-      g.scale(0.064, 0.103, 0.091)
+      const g = new THREE.SphereGeometry(1, 28, 20)
+      g.scale(0.070, 0.106, 0.102)
       g.rotateY(-s * yaw)
       g.translate(ex, ey, ez * s)
       const n = g.attributes.position.count

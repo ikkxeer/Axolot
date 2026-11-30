@@ -45,7 +45,7 @@ export const SKINS: Skin[] = [
   {
     id: 'leucistic', name: 'Rosa', flavor: 'Piel 01', latin: 'Leucístico', bg: 'pink',
     note: 'La variante clásica: piel rosada casi translúcida y branquias de coral.',
-    body: '#F8A9C2', belly: '#FFDFC9', gill: '#EA4E81', spots: 0.9,
+    body: '#F7A4C1', belly: '#FDEBD5', gill: '#F45D91', spots: 1.0,
     facts: [['Variante', 'Leucística'], ['Tono', 'Rosa coral'], ['Contraste', 'Suave']],
   },
   {
