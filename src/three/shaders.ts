@@ -25,37 +25,72 @@ varying vec2 vUv;
 void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 
-/** Fondo: agua pastel + mancha de tinta entre capítulos + cáusticas + rayos de luz. */
+/** Burbujas metaball: suma de campos r²/d² (>1 = dentro); se funden como gelatina. */
+export const BUBBLE_FIELD = /* glsl */ `
+vec2 h22(float n){ return fract(sin(vec2(n * 12.9898, n * 78.233)) * 43758.5453); }
+float bubbleField(vec2 p, vec2 o, float prog){
+  float s = 0.0;
+  for (int i = 0; i < 14; i++){
+    float fi = float(i);
+    vec2 c = i == 0 ? o : o + (h22(fi + 3.0) - 0.5) * vec2(4.2, 2.6);
+    float delay = length(c - o) * 0.18 + h22(fi + 9.0).x * 0.12;
+    float r = max(0.0, (prog * 1.7 - delay)) * (1.5 + h22(fi + 1.0).y * 0.8);
+    float d = length(p - c);
+    s += (r * r) / (d * d + 1e-4);
+  }
+  return s;
+}
+`
+
+/** Fondo "golosina": manchas suaves que derivan, lunares, destellos y cambio de capítulo con burbujas. */
 export const BG_FRAG = /* glsl */ `
 uniform vec2 uRes; uniform float uTime;
 uniform vec3 uColA, uColB; uniform float uInk; uniform vec2 uOrigin;
-uniform vec2 uMouse; uniform float uMouseVel; uniform float uScroll;
+uniform vec2 uMouse; uniform float uMouseVel; uniform float uScroll; uniform float uNight;
 ${NOISE}
+${BUBBLE_FIELD}
+vec3 candy(vec3 base, vec2 p, float seed){
+  // cuatro manchas de luz y color que derivan despacio (gradiente de malla orgánico)
+  vec3 col = base;
+  for (int i = 0; i < 4; i++){
+    float fi = float(i) + seed;
+    vec2 c = vec2(sin(uTime * 0.07 * (1.0 + fi * 0.3) + fi * 2.1) * 1.5, cos(uTime * 0.05 * (1.0 + fi * 0.2) + fi * 1.3) * 0.9);
+    float w = exp(-dot(p - c, p - c) * (0.55 + 0.25 * sin(fi)));
+    vec3 tint = mod(fi, 2.0) < 1.0 ? mix(base, vec3(1.0), 0.55) : base * vec3(0.93, 0.88, 1.02);
+    col = mix(col, tint, w * 0.55);
+  }
+  return col;
+}
 void main(){
   vec2 p = (gl_FragCoord.xy * 2.0 - uRes) / uRes.y;
   vec2 dm = p - uMouse; float r = length(dm);
-  vec2 pw = p + dm / (r + 0.06) * exp(-r * r * 4.0) * (0.01 + uMouseVel * 0.06) * sin(r * 16.0 - uTime * 4.0);
+  vec2 pw = p + dm / (r + 0.06) * exp(-r * r * 4.0) * (0.012 + uMouseVel * 0.07) * sin(r * 16.0 - uTime * 4.0);
 
-  // tinta: tres focos que se funden, borde de pigmento acumulado
-  float n1 = fbm(pw * 1.2 + vec2(0.0, uTime * 0.01));
-  float n2 = fbm(pw * 4.2 + 7.0);
-  float d1 = length(pw - uOrigin);
-  float d2 = length(pw - (uOrigin + vec2(-1.15, 0.75))) * 1.16;
-  float d3 = length(pw - (uOrigin + vec2(1.05, -0.95))) * 1.3;
-  float f = mix(-1.1, 5.7, uInk) - min(d1, min(d2, d3)) + (n1 - 0.5) * 1.15 + (n2 - 0.5) * 0.28;
-  float inside = smoothstep(-0.012, 0.012, f);
-  float edge = smoothstep(0.0, 0.014, f) * (1.0 - smoothstep(0.014, 0.17, f));
-  float bleed = smoothstep(-0.4, 0.0, f) * (1.0 - inside);
-  vec3 col = mix(uColA * (0.975 + 0.05 * n1), uColB * (0.965 + 0.07 * n2), inside);
-  col = mix(col, mix(uColA, uColB, 0.5), bleed * 0.35);
-  col = mix(col, uColB * 0.87, edge * 0.45);
+  // cambio de capítulo: burbujas que crecen y se funden
+  float f = bubbleField(pw, uOrigin, uInk);
+  float inside = smoothstep(0.97, 1.03, f);
+  float rim = smoothstep(0.82, 0.97, f) * (1.0 - inside);
+  vec3 a = candy(uColA, pw, 0.0), b = candy(uColB, pw, 3.0);
+  vec3 col = mix(a, b, inside);
+  col = mix(col, mix(uColB, vec3(1.0), 0.65), rim * 0.8);   // borde brillante de la burbuja
 
-  // luz bajo el agua: rayos inclinados + red de cáusticas que deriva con el scroll
-  float ang = atan(p.x + 0.9, 2.4 - p.y);
-  float rays = pow(vnoise(vec2(ang * 9.0, uTime * 0.08)), 3.0) * smoothstep(-1.4, 1.0, p.y);
-  float ca = caustic(pw * 1.15 + vec2(0.0, uScroll * 0.35), uTime * 0.32);
-  col += vec3(1.0, 0.99, 0.97) * (rays * 0.085 + ca * 0.075 * (0.55 + 0.45 * smoothstep(-1.0, 1.0, p.y)));
-  col *= 1.0 - 0.03 * vnoise(p * 60.0);
+  // lunares de fondo (patrón propio de la marca) que suben con el scroll
+  vec2 g = pw * 7.0 + vec2(0.0, uScroll * 2.2);
+  vec2 gc = fract(g) - 0.5;
+  float dotm = smoothstep(0.09, 0.06, length(gc)) * (0.5 + 0.5 * step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)));
+  col = mix(col, mix(col, vec3(1.0), 0.6), dotm * 0.35);
+
+  // destellos de cuatro puntas
+  vec2 sg = pw * 2.2 + vec2(0.0, uScroll * 0.8);
+  vec2 cell = floor(sg); vec2 sp = fract(sg) - 0.5 - (vec2(hash21(cell), hash21(cell + 4.0)) - 0.5) * 0.6;
+  float tw = pow(0.5 + 0.5 * sin(uTime * 2.0 + hash21(cell) * 30.0), 4.0) * step(0.82, hash21(cell + 9.0));
+  float star = max(0.0, 1.0 - abs(sp.x) * 40.0 - abs(sp.y) * 4.0) + max(0.0, 1.0 - abs(sp.y) * 40.0 - abs(sp.x) * 4.0);
+  col = mix(col, vec3(1.0), clamp(star, 0.0, 1.0) * tw * 0.9);
+
+  // modo noche: el mismo mundo a la luz de la luna
+  vec3 night = col * vec3(0.22, 0.18, 0.36) + vec3(0.09, 0.06, 0.17);
+  col = mix(col, night, uNight);
+  col *= 1.0 - 0.025 * vnoise(p * 90.0);
   gl_FragColor = vec4(toLinear(clamp(col, 0.0, 1.0)), 0.0);
 }
 `
@@ -158,23 +193,22 @@ void main(){
 }
 `
 
-/** Capa superior de transición: mancha de tinta que cubre y descubre la pantalla. */
+/** Capa superior de transición: burbujas de chicle que cubren y luego estallan. */
 export const INK_FRAG = /* glsl */ `
 uniform vec2 uRes; uniform float uTime, uCover, uReveal; uniform vec2 uOrigin; uniform vec3 uColor;
 ${NOISE}
-float field(vec2 p, float prog, vec2 o){
-  float n1 = fbm(p * 1.3 + 3.0), n2 = fbm(p * 4.6 + 6.0);
-  float d = min(length(p - o), min(length(p - (o + vec2(-1.2, 0.8))) * 1.18, length(p - (o + vec2(1.1, -1.0))) * 1.3));
-  return mix(-1.2, 5.8, prog) - d + (n1 - 0.5) * 1.2 + (n2 - 0.5) * 0.3;
-}
+${BUBBLE_FIELD}
 void main(){
   vec2 p = (gl_FragCoord.xy * 2.0 - uRes) / uRes.y;
-  float fc = field(p, uCover, uOrigin), fr = field(p, uReveal, uOrigin);
-  float ink = smoothstep(-0.012, 0.012, fc) * (1.0 - smoothstep(-0.012, 0.012, fr));
-  float e1 = smoothstep(0.0, 0.014, fc) * (1.0 - smoothstep(0.014, 0.2, fc)) * (1.0 - smoothstep(0.0, 0.02, fr));
-  float e2 = smoothstep(-0.2, 0.0, fr) * (1.0 - smoothstep(-0.014, 0.0, fr)) * smoothstep(0.0, 0.02, fc);
-  vec3 col = uColor * (0.93 + 0.14 * fbm(p * 3.0 + uTime * 0.05));
-  col = mix(col, uColor * 0.62, max(e1, e2) * 0.55);
-  gl_FragColor = vec4(col * ink, ink);
+  float fc = bubbleField(p, uOrigin, uCover);
+  float fr = bubbleField(p, uOrigin, uReveal);
+  float cov = smoothstep(0.97, 1.03, fc) * (1.0 - smoothstep(0.97, 1.03, fr));
+  float rim = smoothstep(0.85, 0.99, fc) * (1.0 - smoothstep(0.99, 1.0, fc)) + smoothstep(0.85, 0.99, fr) * (1.0 - smoothstep(0.99, 1.0, fr)) * step(0.5, cov + 0.5);
+  vec3 col = uColor * (0.97 + 0.06 * vnoise(p * 3.0 + uTime));
+  // brillo de gominola en la parte alta de cada burbuja
+  col = mix(col, vec3(1.0), smoothstep(1.2, 3.0, fc) * smoothstep(3.0, 1.2, fc) * 0.12);
+  float a = max(cov, rim * 0.6);
+  col = mix(col, mix(uColor, vec3(1.0), 0.6), rim * (1.0 - cov));
+  gl_FragColor = vec4(col * a, a);
 }
 `

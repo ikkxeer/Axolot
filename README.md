@@ -1,6 +1,6 @@
 # Axolot — web
 
-Landing inmersiva de Axolot, una mascota de escritorio (ajolote en pixel art).
+Landing de Axolot, una mascota de escritorio (ajolote en pixel art), con la estética "Axolot OS": un escritorio de golosina.
 
 - **3D**: Three.js. El ajolote se genera por código: malla *surface nets* sobre un SDF (en un Web Worker), branquias plumosas, aletas translúcidas y animación de nado en el shader de vértices.
 - **Movimiento**: GSAP + ScrollTrigger + Lenis, con shaders GLSL propios (tinta, cáusticas y pixelado).

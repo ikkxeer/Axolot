@@ -5,7 +5,7 @@ import { hex, PAL } from '../lib/palette'
 import { EASE } from '../lib/eases'
 
 /** Mancha de tinta a pantalla completa, sobre el contenido (menú, carga, saltos). */
-export const wipe = { cover: 0, reveal: 0, origin: [0, 0] as [number, number], color: hex(PAL.ink), active: false }
+export const wipe = { cover: 0, reveal: 0, origin: [0, 0] as [number, number], color: hex(PAL.bubble), active: false }
 
 export const toWorld = (x: number, y: number): [number, number] => {
   const w = window.innerWidth, h = window.innerHeight

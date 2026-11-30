@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import './lib/eases'
 import Sections from './sections/Sections'
-import Nav from './components/Nav'
+import { MenuBar, Dock } from './components/Chrome'
 import Loader from './components/Loader'
 import Cursor from './components/Cursor'
 import { initSmooth, lockScroll } from './lib/smooth'
@@ -39,8 +39,8 @@ export default function App() {
     ;(async () => {
       await document.fonts.ready
       await Promise.all([
-        document.fonts.load('400 100px "Instrument Serif"'),
-        document.fonts.load('italic 400 100px "Instrument Serif"'),
+        document.fonts.load('400 100px "Bagel Fat One"'),
+        document.fonts.load('600 20px "Bricolage Grotesque Variable"'),
         document.fonts.load('400 16px "Pixelify Sans Variable"'),
         world?.ready,
       ]).catch(() => {})
@@ -67,8 +67,9 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} className="gl-scene" aria-hidden="true" />
-      <Nav />
+      <MenuBar />
       <Sections />
+      <Dock />
       <canvas ref={ink} className="gl-ink" aria-hidden="true" />
       <Loader ready={ready} onDone={onDone} />
       <Cursor />

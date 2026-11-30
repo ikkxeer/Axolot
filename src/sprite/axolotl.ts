@@ -101,7 +101,7 @@ export function colorsFor(skin: Skin) {
     [BELLY]: skin.belly,
     [GILL]: skin.gill,
     [FIN]: shade(skin.body, 0.93),
-    [EYE]: PAL.ink,
+    [EYE]: PAL.berry,
     [BLUSH]: shade(skin.gill, 1.12),
     [MOUTH]: shade(skin.gill, 0.62),
     [LINE]: shade(skin.gill, 0.5),

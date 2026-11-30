@@ -34,6 +34,16 @@ export const scene = {
   mouseVel: 0,
   pointerPx: [-999, -999] as [number, number],
   reduced: false,
+
+  // ventana del escritorio (portada): el ajolote vive dentro y la sigue si la arrastras
+  followEl: null as HTMLElement | null,
+  followW: 1,
+  // ajustes que el visitante puede cambiar
+  night: 0,
+  lookAtCursor: true,
+  party: 0,
+  turbo: 0,
+  poke: 0, // cada incremento = el ajolote se agita contento
 }
 
 if (import.meta.env.DEV) (window as unknown as { __scene: typeof scene }).__scene = scene

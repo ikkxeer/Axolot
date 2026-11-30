@@ -80,10 +80,10 @@ export default function Pond() {
         if (f.t < 0) continue
         const y = Math.round(f.y - f.t * 14)
         if (f.kind === 'heart') {
-          ctx.fillStyle = PAL.coral
+          ctx.fillStyle = PAL.hot
           HEART.forEach((row, r) => [...row].forEach((ch, q) => { if (ch === '#') ctx.fillRect(Math.round(f.x) + q, y + r, 1, 1) }))
         } else if (f.kind === 'z') {
-          ctx.fillStyle = PAL.ink
+          ctx.fillStyle = PAL.berry
           const x = Math.round(f.x + f.t * 6)
           ctx.fillRect(x, y, 4, 1); ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1); ctx.fillRect(x, y + 3, 4, 1)
         } else {
@@ -156,37 +156,36 @@ export default function Pond() {
   }, [])
 
   const toggleSleep = () => { const v = !sleeping; setSleeping(v); api.current?.sleep(v) }
-  const bar = (label: string, v: number, key: string) => (
-    <div className="pond-stat" key={key}>
-      <span className="mono">{label}</span>
-      <i><b style={{ transform: `scaleX(${v / 100})` }} /></i>
-      <span className="mono pond-num">{Math.round(v)}</span>
-    </div>
-  )
+  const hearts = (v: number) => {
+    const n = Math.round(v / 20)
+    return Array.from({ length: 5 }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)
+  }
 
   return (
-    <div className="pond" data-pond>
-      <div className="pond-bar">
-        <span className="pond-dots"><i /><i /><i /></span>
-        <span className="mono">axolot.app</span>
-        <span className="pond-skins" role="group" aria-label="Piel">
-          {SKINS.map((s, i) => (
-            <button key={s.id} aria-label={s.name} aria-pressed={skin === i} onClick={() => setSkin(i)} style={{ background: s.body }} data-cursor="link" />
-          ))}
-        </span>
-      </div>
-      <div className="pond-body">
-        <canvas ref={cv} width={W} height={H} className="pond-canvas" data-cursor="pet" aria-label="Estanque con el ajolote. Pulsa para acariciarlo." />
-        <div className="pond-side">
-          <p className="pond-msg pixel">{msg}</p>
-          {bar('Hambre', stats.hunger, 'h')}
-          {bar('Ánimo', stats.mood, 'm')}
-          {bar('Energía', stats.energy, 'e')}
-          <div className="pond-actions">
-            <button onClick={(e) => { api.current?.feed(); pop(e) }} data-cursor="link">Dar de comer</button>
-            <button onClick={(e) => { api.current?.pet(); pop(e) }} data-cursor="link">Acariciar</button>
-            <button onClick={(e) => { toggleSleep(); pop(e) }} data-cursor="link">{sleeping ? 'Despertar' : 'Dormir'}</button>
+    <div className="tama" data-pond>
+      <div className="tama-ring" aria-hidden="true" />
+      <div className="tama-egg">
+        <span className="tama-brand pixel">AXO·GOTCHI</span>
+        <div className="tama-screen">
+          <div className="tama-top pixel">
+            <span>{msg}</span>
+            <span className="tama-skins" role="group" aria-label="Piel">
+              {SKINS.map((s, i) => (
+                <button key={s.id} aria-label={s.name} aria-pressed={skin === i} onClick={() => setSkin(i)} style={{ background: s.body }} data-cursor="link" />
+              ))}
+            </span>
           </div>
+          <canvas ref={cv} width={W} height={H} className="pond-canvas" data-cursor="pet" aria-label="Estanque con el ajolote. Pulsa sobre él para acariciarlo." />
+          <div className="tama-stats pixel">
+            <span>Hambre <b className="hearts">{hearts(stats.hunger)}</b></span>
+            <span>Ánimo <b className="hearts">{hearts(stats.mood)}</b></span>
+            <span>Energía <b className="hearts">{hearts(stats.energy)}</b></span>
+          </div>
+        </div>
+        <div className="tama-buttons">
+          <button onClick={(e) => { api.current?.feed(); pop(e) }} data-cursor="link"><i>A</i><span className="pixel">Comer</span></button>
+          <button onClick={(e) => { api.current?.pet(); pop(e) }} data-cursor="link"><i>B</i><span className="pixel">Mimo</span></button>
+          <button onClick={(e) => { toggleSleep(); pop(e) }} data-cursor="link"><i>C</i><span className="pixel">{sleeping ? 'Luz' : 'Dormir'}</span></button>
         </div>
       </div>
     </div>
@@ -194,5 +193,5 @@ export default function Pond() {
 }
 
 function pop(e: React.MouseEvent) {
-  gsap.fromTo(e.currentTarget, { scale: 0.94 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' })
+  gsap.fromTo(e.currentTarget, { scale: 0.86 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1.2, 0.4)' })
 }

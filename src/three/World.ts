@@ -56,7 +56,7 @@ export class World {
       uniforms: {
         uRes: { value: new THREE.Vector2() }, uTime: { value: 0 },
         uColA: { value: new THREE.Vector3() }, uColB: { value: new THREE.Vector3() }, uInk: { value: 0 },
-        uOrigin: { value: new THREE.Vector2() }, uMouse: { value: new THREE.Vector2() }, uMouseVel: { value: 0 }, uScroll: { value: 0 },
+        uOrigin: { value: new THREE.Vector2() }, uMouse: { value: new THREE.Vector2() }, uMouseVel: { value: 0 }, uScroll: { value: 0 }, uNight: { value: 0 },
       },
     })
     const bgMesh = new THREE.Mesh(tri, this.bgMat)
@@ -153,6 +153,15 @@ export class World {
     if (Math.hypot(c.x - e.clientX, c.y - e.clientY) < window.innerHeight * 0.2 && this.view.hide < 0.5) this.poke()
   }
 
+  /** Punto del plano z=0 bajo un píxel de pantalla. */
+  screenToWorld(px: number, py: number) {
+    const ndc = new THREE.Vector2((px / window.innerWidth) * 2 - 1, -(py / window.innerHeight) * 2 + 1)
+    this.ray.setFromCamera(ndc, this.camera)
+    const out = new THREE.Vector3()
+    this.ray.ray.intersectPlane(this.plane, out)
+    return out
+  }
+
   /** Un toque: el ajolote se agita contento. */
   poke() { this.boost = 1 }
 
@@ -189,6 +198,10 @@ export class World {
   private lastPos = new THREE.Vector3()
   private lastRy = 0
   private vel = { x: 0, y: 0 }
+  private follow = new THREE.Vector2()
+  private lastPoke = 0
+  private ray = new THREE.Raycaster()
+  private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 
   private frames = 0
   private acc = 0
@@ -206,6 +219,8 @@ export class World {
     scene.mouse[1] += (scene.mouseTarget[1] - my) * k
     const spd = Math.hypot(scene.mouse[0] - mx, scene.mouse[1] - my) / Math.max(dt, 1e-3)
     scene.mouseVel += (Math.min(spd * 0.18, 1) - scene.mouseVel) * (1 - Math.pow(0.02, dt))
+
+    if (scene.poke !== this.lastPoke) { this.lastPoke = scene.poke; this.poke() }
 
     // cámara y encuadre, amortiguados (muelle exponencial independiente de los fps)
     const V = this.view
@@ -235,7 +250,16 @@ export class World {
     const ty = P.y - (1 - reveal) * 0.9 + (portrait ? -0.35 : 0)
     const wx = Math.sin(t * 0.37) * 0.07 + Math.sin(t * 0.83 + 1.3) * 0.03
     const wy = Math.sin(t * 0.61) * 0.05 + Math.sin(t * 1.27 + 0.4) * 0.025
-    g.position.set(tx + wx, ty + wy, P.z + Math.sin(t * 0.29) * 0.08)
+    let fx = tx, fy = ty
+    if (scene.followEl && scene.followW > 0.001) {
+      const r = scene.followEl.getBoundingClientRect()
+      const wp = this.screenToWorld(r.left + r.width / 2, r.top + r.height * 0.54)
+      this.follow.x += (wp.x - this.follow.x) * (1 - Math.pow(0.002, dt))
+      this.follow.y += (wp.y - this.follow.y) * (1 - Math.pow(0.002, dt))
+      fx = THREE.MathUtils.lerp(tx, this.follow.x, scene.followW)
+      fy = THREE.MathUtils.lerp(ty, this.follow.y, scene.followW)
+    }
+    g.position.set(fx + wx, fy + wy, P.z + Math.sin(t * 0.29) * 0.08)
     const vx = (g.position.x - this.lastPos.x) / Math.max(dt, 1e-3)
     const vy = (g.position.y - this.lastPos.y) / Math.max(dt, 1e-3)
     this.lastPos.copy(g.position)
@@ -255,12 +279,12 @@ export class World {
     const near = Math.hypot(c.x - scene.pointerPx[0], c.y - scene.pointerPx[1]) < h * 0.24 ? 1 : 0
     this.boost = Math.max(0, this.boost - dt * 0.7)
     let look: { x: number; y: number } | null = { x: (scene.pointerPx[0] - c.x) / (w * 0.5), y: -(scene.pointerPx[1] - c.y) / (h * 0.5) }
-    if (scene.pointerPx[0] < 0) look = null
+    if (scene.pointerPx[0] < 0 || !scene.lookAtCursor) look = null
     // el giro del cuerpo invierte el sentido aparente: corrige según hacia dónde mira el hocico
     const facing = Math.cos(g.rotation.y + az)
     if (look) look.x *= facing >= 0 ? 1 : -1
     this.applySkin()
-    this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)), Math.max(near * 0.8, this.boost), THREE.MathUtils.clamp(turnRate, -3, 3))
+    this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9 + scene.turbo * 0.6 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)), Math.max(near * 0.8, this.boost, scene.party), THREE.MathUtils.clamp(turnRate, -3, 3))
 
     // capas
     const bu = this.bgMat.uniforms
@@ -272,6 +296,7 @@ export class World {
     bu.uMouse.value.set(...scene.mouse)
     bu.uMouseVel.value = scene.mouseVel
     bu.uScroll.value = scene.scroll
+    bu.uNight.value = scene.night
     this.partMat.uniforms.uTime.value = t
     this.partMat.uniforms.uScroll.value = scene.scroll
     ;(this.partMat.uniforms.uTint.value as THREE.Color).setRGB(...scene.colB)
