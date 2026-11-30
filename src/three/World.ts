@@ -252,6 +252,8 @@ export class World {
     // el giro del cuerpo invierte el sentido aparente: corrige según hacia dónde mira el hocico
     const facing = Math.cos(g.rotation.y + az)
     if (look) look.x *= facing >= 0 ? 1 : -1
+    this.axo.U.uPortrait.value = P.portrait
+    this.axo.setExpression(this.boost > 0.48 ? 'happy' : 'smile')
     this.applySkin()
     this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)), Math.max(near * 0.8, this.boost), THREE.MathUtils.clamp(turnRate, -3, 3))
 
@@ -308,6 +310,9 @@ export class World {
     window.removeEventListener('resize', this.resize)
     window.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerdown', this.onDown)
+    this.scene3.traverse(object => {
+      if (object instanceof THREE.DirectionalLight && object.castShadow) object.shadow.dispose()
+    })
     this.environment.dispose()
     this.renderer.dispose()
   }

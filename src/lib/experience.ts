@@ -10,11 +10,11 @@ import { CHAPTERS } from '../components/Nav'
 
 gsap.registerPlugin(ScrollTrigger, SplitText)
 
-const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.75, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, ...o })
+const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.75, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, portrait: 0, ...o })
 
 /** Encuadre de cada capítulo (escritorio 16:9; World lo adapta a vertical). */
 const POSES: Record<string, Pose> = {
-  inicio: P({ x: 0.25, y: -0.12, s: 1.08, ry: -1.02, el: 0.18, energy: 0.22 }),
+  inicio: P({ x: 0.25, y: -0.12, s: 1.08, portrait: 1, ry: -0.72, el: 0.11, energy: 0.22 }),
   manifiesto: P({ x: 2.05, y: -1.15, s: 0.62, ry: -1.15, rz: 0.08, energy: 0.75 }),
   anatomia: P({ x: -0.55, y: -0.1, s: 1.0, ry: -0.6, el: 0.16, dist: 6.4, energy: 0.18 }),
   pixel: P({ x: 1.0, y: -0.15, s: 1.02, energy: 0.4 }),
@@ -25,7 +25,7 @@ const POSES: Record<string, Pose> = {
 }
 
 const ORIGINS: [number, number][] = [[0.4, -1.1], [-1.3, 0.9], [1.3, 0.8], [-0.6, -1.0], [1.2, -0.9], [-1.4, -0.2], [0.8, 1.0], [-0.2, -1.2]]
-const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy']
+const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy', 'portrait']
 const mixPose = (a: Pose, b: Pose, t: number) => { for (const k of keys) scene.pose[k] = lerp(a[k], b[k], t) }
 
 /** Órbita de la cámara para cada etiqueta de Anatomía (rad). */

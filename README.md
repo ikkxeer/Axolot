@@ -12,6 +12,8 @@ npm install && npm run dev            # http://localhost:5173
 ```
 `lab.html` es un banco de pruebas del modelo 3D (`/lab.html?az=0.6&el=0.2&skin=0`).
 
+La pose de portada se abre en `/lab.html?portrait=1`. El parámetro `expression` admite `smile`, `happy`, `surprised`, `sleepy` y `puzzled`. [Ver las vistas y expresiones del modelo](docs/ajolote-3d.webp).
+
 ## Docker
 ```bash
 docker compose up --build             # producción (nginx) → http://localhost:8080
