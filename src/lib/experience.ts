@@ -53,7 +53,7 @@ export function initExperience(world: World, reduced: boolean): Experience {
   const ctx = gsap.context(() => {
     scene.colA = bg('pink'); scene.colB = bg('pink'); scene.ink = 0
     Object.assign(scene.pose, POSES.inicio)
-    Object.assign(scene, { orbit: 0, turn: 0, pixelA: 0, pixelFade: 1, skinPos: 0, hide: 0, followW: 1, clip: 1, pet: 0 })
+    Object.assign(scene, { orbit: 0, turn: 0, pixelA: 0, pixelFade: 1, skinPos: 0, hide: 0, followW: 1, clip: 1 })
 
     let cur = -1
     const setLabel = (i: number) => {
@@ -110,13 +110,6 @@ export function initExperience(world: World, reduced: boolean): Experience {
             if (id === 'pixel') scene.orbit = SPOT_ORBIT[SPOT_ORBIT.length - 1] * (1 - smooth(p))
             if (id === 'juega') {
               scene.hide = smooth(p); scene.pixelFade = 1 - smooth(p)
-              // el ajolote pixelado "cae" a tu escritorio y se queda a vivir abajo
-              const want = p > 0.5 ? 1 : 0
-              if (want && !scene.pet) {
-                const c = world.screenOf(world.axo.group.position)
-                scene.petFrom = [c.x, c.y]
-              }
-              scene.pet = want
             }
             if (id === 'sabores') scene.hide = 1 - smooth(p)
             setLabel(p > 0.5 ? i : i - 1)

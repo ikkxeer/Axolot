@@ -3,3 +3,4 @@ declare module '*.glsl?raw' {
   const src: string
   export default src
 }
+declare const __MESH_VERSION__: string

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import PixelSprite from './PixelSprite'
 import { EASE } from '../lib/eases'
-import { revealScreen, wipe } from '../three/transition'
+import { revealScreen, wipe } from '../lib/wipe'
 import { hex, PAL } from '../lib/palette'
 
 const MSGS = ['Preparando el modelo', 'Generando la malla', 'Cargando materiales', 'Ajustando la luz', 'Listo']

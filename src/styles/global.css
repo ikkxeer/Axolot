@@ -280,16 +280,6 @@ section { position: relative; padding: 0 var(--gut); }
 .foot-word { font-family: var(--sans); font-weight: 650; font-size: 25vw; line-height: 0.85; letter-spacing: -0.07em; font-variation-settings: 'opsz' 96, 'wdth' 88; text-align: center; color: rgba(246, 240, 243, 0.08); overflow: hidden; padding: 0.06em 0.12em 0.16em; }
 .foot-row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: 1.2rem; border-top: 1px solid var(--line); font-size: 0.84rem; color: var(--ink-faint); }
 
-/* ═══════════════ Axo de escritorio (sprite que vive abajo) ═══════════════ */
-.pet { position: fixed; left: 0; top: 0; z-index: 81; pointer-events: none; opacity: 0; will-change: transform; }
-.pet-canvas { display: block; image-rendering: pixelated; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(28, 20, 32, 0.18)); }
-.pet-bubble { position: absolute; left: 50%; bottom: calc(100% + 6px); transform-origin: 50% 100%; translate: -50% 0; padding: 0.38rem 0.7rem; border-radius: 12px; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(28, 20, 32, 0.08); color: #1C1420; font-size: 0.8rem; font-weight: 600; white-space: nowrap; opacity: 0; }
-.pet-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: rgba(255, 255, 255, 0.92); }
-.pet-z { position: absolute; right: 8%; top: -14px; font-family: var(--pixel); font-weight: 700; font-size: 0.95rem; color: #8C74E8; opacity: 0; }
-.pet-z i { font-style: normal; display: inline-block; font-size: 0.7em; margin-left: 2px; }
-.pet[data-mode='sleep'] .pet-z { animation: zz 2.4s ease-in-out infinite; }
-@keyframes zz { 0% { opacity: 0; transform: translate(0, 6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
-.pet-heart { position: absolute; left: 0; top: 0; width: 14px; height: 13px; background: var(--hot); clip-path: path('M7 12.5C2.2 9.2 0.6 6.8 1.2 4.3 1.8 1.9 4.9 1.3 7 3.8 9.1 1.3 12.2 1.9 12.8 4.3c.6 2.5-1 4.9-5.8 8.2Z'); pointer-events: none; }
 .escape-ring { position: fixed; z-index: 2; pointer-events: none; translate: -50% -50%; border-radius: 22px; border: 2px solid var(--hot); box-shadow: 0 0 40px rgba(232, 70, 127, 0.25), inset 0 0 30px rgba(232, 70, 127, 0.12); }
 
 /* ═══════════════ móvil ═══════════════ */

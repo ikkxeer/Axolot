@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import PixelSprite from './PixelSprite'
 import { EASE } from '../lib/eases'
-import { coverScreen, revealScreen, toWorld, wipe } from '../three/transition'
+import { coverScreen, revealScreen, toWorld, wipe } from '../lib/wipe'
 import { hex, PAL } from '../lib/palette'
 import { jumpToChapter } from '../lib/smooth'
 

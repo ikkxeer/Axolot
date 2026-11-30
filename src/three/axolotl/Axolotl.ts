@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { buildGills, GILL_TIP } from './gills'
 import { BODY_CENTER_X } from './sdf'
 import { makeMaterials, makeUniforms, type AxoUniforms } from './materials'
+import { getMesh, putMesh } from '../../lib/meshCache'
 
 export interface SkinColors { body: string; belly: string; gill: string; spots: number }
 
@@ -60,13 +61,21 @@ export class Axolotl {
     this.mats = mats
     this.mats.gill.sheenColor.copy(this.U.uGill.value)
     this.mats.body.sheenColor.copy(this.U.uBelly.value)
-    const data = await new Promise<any>((resolve, reject) => {
-      const w = new Worker(new URL('./build.worker.ts', import.meta.url), { type: 'module' })
-      w.onmessage = (e) => { resolve(e.data); w.terminate() }
-      w.onerror = (e) => { reject(e); w.terminate() }
-      const coarse = window.matchMedia('(pointer: coarse)').matches
-      w.postMessage({ res: coarse ? 0.0145 : 0.0106 })
-    })
+    const coarse = window.matchMedia('(pointer: coarse)').matches
+    const res = coarse ? 0.0145 : 0.0106
+    const key = `${__MESH_VERSION__}-${res}`
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let data = await getMesh<any>(key)
+    const cached = !!data
+    if (!data) {
+      data = await new Promise<any>((resolve, reject) => {
+        const w = new Worker(new URL('./build.worker.ts', import.meta.url), { type: 'module' })
+        w.onmessage = (e) => { resolve(e.data); w.terminate() }
+        w.onerror = (e) => { reject(e); w.terminate() }
+        w.postMessage({ res })
+      })
+      putMesh(key, data)
+    }
 
     // cuerpo
     const bg = new THREE.BufferGeometry()
@@ -122,7 +131,7 @@ export class Axolotl {
     }
     for (const m of [body, fin, gills, eyeMesh]) { m.frustumCulled = false; this.pivot.add(m) }
     this.pivot.position.x = BODY_CENTER_X
-    if (import.meta.env.DEV) console.info(`[axolotl] malla en ${Math.round(data.ms)} ms · ${data.body.position.length / 3} vértices`)
+    if (import.meta.env.DEV) console.info(`[axolotl] malla ${cached ? "desde caché" : `generada en ${Math.round(data.ms)} ms`} · ${data.body.position.length / 3} vértices`)
   }
 
   private async tryGlb() {
