@@ -8,10 +8,10 @@ export interface SkinColors { body: string; belly: string; gill: string; spots: 
 /** Puntos de interés en espacio del modelo (para etiquetas HTML ancladas al 3D). */
 export const ANCHORS = {
   gills: GILL_TIP.clone(),
-  eye: new THREE.Vector3(0.8, 0.12, 0.2),
-  smile: new THREE.Vector3(0.975, -0.05, 0.06),
-  tail: new THREE.Vector3(-1.25, 0.2, 0),
-  hand: new THREE.Vector3(0.52, -0.31, 0.47),
+  eye: new THREE.Vector3(0.9, 0.12, 0.23),
+  smile: new THREE.Vector3(0.99, -0.08, 0.09),
+  tail: new THREE.Vector3(-1.1, 0.24, 0),
+  hand: new THREE.Vector3(0.47, -0.37, 0.47),
 }
 
 /**
@@ -40,7 +40,7 @@ export class Axolotl {
     if (await this.tryGlb()) return
     const mats = makeMaterials(this.U)
     this.mats = mats
-    this.mats.gill.sheenColor.copy(this.U.uBelly.value)
+    this.mats.gill.sheenColor.copy(this.U.uGill.value)
     this.mats.body.sheenColor.copy(this.U.uBelly.value)
     const data = await new Promise<any>((resolve, reject) => {
       const w = new Worker(new URL('./build.worker.ts', import.meta.url), { type: 'module' })
@@ -84,7 +84,7 @@ export class Axolotl {
     const [ex, ey, ez] = data.eye as number[]
     const eyes: THREE.BufferGeometry[] = []
     for (const s of [1, -1]) {
-      const g = new THREE.SphereGeometry(0.039, 32, 24)
+      const g = new THREE.SphereGeometry(0.082, 40, 30)
       g.translate(ex, ey, ez * s)
       const n = g.attributes.position.count
       g.setAttribute('aCenter', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [ex, ey, ez * s][i % 3]), 3))
@@ -93,7 +93,7 @@ export class Axolotl {
       eyes.push(g)
     }
     const eyeMesh = new THREE.Mesh(mergeSimple(eyes), mats.eye)
-    ANCHORS.eye.set(ex, ey + 0.02, ez)
+    ANCHORS.eye.set(ex, ey + 0.05, ez)
 
     for (const m of [body, fin, gills, eyeMesh]) { m.frustumCulled = false; this.pivot.add(m) }
     // centrado: el animal mide de -1.76 a 1.0 en X
@@ -126,7 +126,7 @@ export class Axolotl {
 
   setSkin(c: SkinColors) {
     if (this.mats) {
-      this.mats.gill.sheenColor.set(c.belly)
+      this.mats.gill.sheenColor.set(c.gill)
       this.mats.body.sheenColor.set(c.belly)
     }
     this.U.uBody.value.set(c.body)

@@ -103,14 +103,14 @@ function buildBody(h: number) {
     const side = z >= 0 ? 1 : -1
     const L = isFront ? FRONT : REAR
 
-    const belly = Math.max(smooth(0.05, -0.6, ny_), legW * 0.55)
-    const cx = x - 0.73, cy = y + 0.035, cz = Math.abs(z) - 0.27
-    const cheek = Math.exp(-(cx * cx * 50 + cy * cy * 120 + cz * cz * 140))
-    const mouth = 1 - smooth(-0.004, 0.02, pr.groove)
+    const belly = Math.max(smooth(0.1, -0.55, ny_), legW * 0.35)
+    const cx = x - 0.86, cy = y + 0.02, cz = Math.abs(z) - 0.29
+    const cheek = Math.exp(-(cx * cx * 60 + cy * cy * 90 + cz * cz * 110))
+    const mouth = x > 0.85 ? 1 - smooth(0.0, 0.011, pr.groove) : 0
     const toes = legW * smooth(0.05, 0.12, Math.hypot(x - L.w[0], (Math.abs(z) - L.w[2]) * 1.0))
     mask.set([belly, cheek, mouth, toes], q * 4)
 
-    const headW = smooth(0.26, 0.56, x) * (1 - legW)
+    const headW = smooth(0.12, 0.4, x) * (1 - legW)
     // marcha en diagonal: delantera izq. con trasera dcha.
     const phase = (isFront ? 0 : Math.PI) + (side > 0 ? 0 : Math.PI)
     anim.set([headW, legW, phase, isFront ? 1 : 0], q * 4)
@@ -151,21 +151,22 @@ function surfaceY(x: number, from: number, to: number) {
 }
 
 function buildFin() {
-  const cols = 110, rows = 16
-  const xStart = 0.12, xEnd = -1.76
+  const cols = 120, rows = 18
+  const xStart = 0.02, xEnd = -1.8
   const P: number[] = [], V: number[] = [], idx: number[] = []
   for (let c = 0; c < cols; c++) {
     const u = c / (cols - 1)
     const x = xStart + (xEnd - xStart) * u
-    const top = surfaceY(x, 0.35, 0.0)
-    const bot = surfaceY(x, -0.35, 0.0)
-    const center = 0.025 * smooth(-0.3, -1.6, x)
+    const top = surfaceY(x, 0.45, 0.0)
+    const bot = surfaceY(x, -0.45, 0.0)
+    const center = 0.0
     const tTop = top ?? center
     const tBot = bot ?? center
-    // perfil: cresta dorsal baja que crece hacia la cola; aleta ventral detrás de las patas
-    let hd = 0.06 * smooth(0.12, -0.15, x) + 0.12 * smooth(-0.35, -1.05, x)
-    let hv = 0.135 * smooth(-0.5, -1.05, x)
-    const tipK = x < -1.56 ? Math.sqrt(Math.max(0, 1 - ((x + 1.56) / 0.2) ** 2)) : 1
+    // aleta grande y ondulada: cresta baja en el lomo que crece hacia la cola
+    const wave = 1 + 0.1 * Math.sin(x * 11 + 0.6) + 0.05 * Math.sin(x * 23)
+    let hd = (0.06 * smooth(0.02, -0.2, x) + 0.27 * smooth(-0.25, -1.0, x)) * wave
+    let hv = 0.24 * smooth(-0.45, -1.05, x) * (1 + 0.1 * Math.sin(x * 9 + 2.0))
+    const tipK = x < -1.5 ? Math.sqrt(Math.max(0, 1 - ((x + 1.5) / 0.3) ** 2)) : 1
     hd *= tipK
     hv *= tipK
     const yTopEdge = tTop + hd
@@ -188,13 +189,16 @@ function buildFin() {
 }
 
 function eyeCenter() {
-  // avanza desde dentro de la cabeza hacia fuera (dirección lateral-superior) hasta la piel
-  const ox = 0.795, oy = 0.105
-  let z = 0.0
-  while (z < 0.5 && sdf(ox, oy, z) < 0) z += 0.002
-  return [ox, oy, z - 0.02]
+  // desde el centro de la cabeza hacia el frente-lateral, hasta la piel; el ojo asoma un poco
+  const c = [0.6, 0.06, 0]
+  const dir = [0.36, 0.07, 0.25]
+  const l = Math.hypot(dir[0], dir[1], dir[2])
+  const d = dir.map((v) => v / l)
+  let t = 0
+  while (t < 0.8 && sdf(c[0] + d[0] * t, c[1] + d[1] * t, c[2] + d[2] * t) < 0) t += 0.002
+  const k = t - 0.034
+  return [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k]
 }
-
 self.onmessage = (ev: MessageEvent<{ res: number }>) => {
   const t0 = performance.now()
   const body = buildBody(ev.data.res)

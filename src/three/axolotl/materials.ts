@@ -46,7 +46,7 @@ vec3 axoSpine(vec3 p, inout vec3 n){
   float hw = aAnim.x;
   float yaw = uHeadYaw + sin(uSwimPhase + 1.3) * 0.07 * uSwim;
   mat3 H = rY(yaw * hw) * rZ((uHeadPitch + sin(uTime * 0.9) * 0.025) * hw) * rX(uHeadRoll * hw);
-  vec3 piv = vec3(0.36, 0.0, 0.0);
+  vec3 piv = vec3(0.24, 0.0, 0.0);
   p = piv + H * (p - piv); n = H * n;
 
   float x = p.x;
@@ -54,7 +54,7 @@ vec3 axoSpine(vec3 p, inout vec3 n){
   float k = 3.0;
   float ph = x * k - uSwimPhase;
   float amp = (0.012 + 0.165 * body * body) * uSwim;
-  float behind = max(0.36 - x, 0.0);
+  float behind = max(0.24 - x, 0.0);
   float lat = sin(ph) * amp + uBend * behind * behind * 0.085;
   float dlat = cos(ph) * amp * k - uBend * behind * 0.17;
   p.z += lat;
@@ -129,33 +129,34 @@ vec3 bumpN(vec3 N, vec3 pos, float h){
 }
 `
 
-/** Altura de la piel: surcos costales, pliegue gular, poros de la línea lateral, arrugas. */
+/** Lunares (ruido celular 3D) y relieve muy suave de piel de arcilla. */
 const SKIN = /* glsl */ `
-// sonrisa: curva en altura sobre el frente del hocico (superficie real: x ≈ 0.999 − 1.6·z²)
-float mouthDist(){ float z = vModel.z; return abs(vModel.y - (-0.05 + 0.6 * z * z)); }
-float mouthMask(){ float z = vModel.z; return smoothstep(0.8, 0.88, vModel.x + 1.6 * z * z) * (1.0 - smoothstep(0.2, 0.24, abs(z))); }
-float flankMask(){
-  float side = smoothstep(0.35, 0.8, abs(vRestN.z));
-  return side * smoothstep(-0.4, -0.3, vModel.x) * smoothstep(0.3, 0.2, vModel.x)
-       * smoothstep(-0.17, -0.07, vModel.y) * smoothstep(0.17, 0.07, vModel.y);
+float dots(vec3 p){
+  vec3 c = floor(p);
+  float m = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+    vec3 o = c + vec3(float(i), float(j), float(k));
+    if (h3(o + 5.0) < 0.42) continue;
+    vec3 q = o + vec3(h3(o), h3(o + 7.1), h3(o + 3.3));
+    float r = 0.16 + 0.24 * h3(o + 11.0);
+    m = max(m, smoothstep(r, r - 0.06, length(p - q)));
+  }
+  return m;
 }
-float porePattern(){
-  float side = smoothstep(0.5, 0.85, abs(vRestN.z)) * smoothstep(-1.25, -1.0, vModel.x) * smoothstep(0.5, 0.35, vModel.x);
-  vec2 c = vec2(fract((vModel.x + 2.0) / 0.046) - 0.5, (vModel.y - 0.03 + 0.03 * smoothstep(0.0, -1.2, vModel.x)) / 0.046);
-  return smoothstep(0.2, 0.09, length(c)) * side;
+float spotMask(){
+  float top = smoothstep(-0.35, 0.15, vRestN.y);
+  float face = 1.0 - smoothstep(0.75, 0.95, vRestN.x) * smoothstep(0.7, 0.9, vModel.x);
+  return top * face;
 }
-float skinHeight(){
-  float h = 0.0;
-  float gro = abs(cos((vModel.x + 0.33) * 3.14159 * 11.0 / 0.62));
-  h -= smoothstep(0.8, 1.0, gro) * flankMask() * 1.4;
-  float under = smoothstep(-0.03, -0.12, vModel.y);
-  h -= exp(-pow((vModel.x - 0.44) / 0.013, 2.0)) * under * 1.6;
-  h -= exp(-pow((vModel.x - 0.5) / 0.01, 2.0)) * under * 0.8;
-  h -= porePattern() * 0.9;
-  h -= (1.0 - smoothstep(0.003, 0.016, mouthDist())) * mouthMask() * 2.2;
-  h += (n3(vModel * 75.0) - 0.5) * 0.45 + (n3(vModel * 190.0) - 0.5) * 0.22;
-  return h;
+float ellD(vec3 p, vec3 r){ float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-5); }
+// misma boca que en el SDF: 1 dentro de la cavidad
+float mouthInside(){
+  vec3 p = vModel;
+  float m = ellD(p - vec3(0.99, -0.09 + 1.1 * p.z * p.z, 0.0), vec3(0.13, 0.062, 0.175));
+  float lip = p.y - (-0.05 + 1.25 * p.z * p.z);
+  return (1.0 - smoothstep(0.0, 0.009, abs(max(m, lip)))) * step(0.84, p.x);
 }
+float softHeight(){ return (n3(vModel * 40.0) - 0.5) * 0.6 + (n3(vModel * 110.0) - 0.5) * 0.25; }
 `
 
 type Kind = 'body' | 'gill' | 'fin' | 'eye'
@@ -171,13 +172,13 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
       head = LEGS + 'attribute vec4 aMask; varying vec4 vMask;'
       pre = `
         // respiración: la garganta bombea, el tronco se hincha despacio
-        float throat = smoothstep(0.34, 0.5, axoP.x) * smoothstep(0.92, 0.75, axoP.x) * smoothstep(0.0, -0.12, axoP.y);
+        float throat = smoothstep(0.3, 0.5, axoP.x) * smoothstep(0.95, 0.75, axoP.x) * smoothstep(-0.05, -0.2, axoP.y);
         float torso = smoothstep(0.55, 0.0, abs(axoP.x + 0.05)) * (1.0 - aAnim.y);
         axoP += objectNormal * (throat * (0.5 + 0.5 * sin(uTime * 3.4)) * 0.012 * uBreath + torso * sin(uTime * 1.25) * 0.005);
         // bocanada: la mandíbula baja girando sobre la bisagra
-        float jaw = smoothstep(0.58, 0.78, axoP.x) * smoothstep(0.012, -0.045, axoP.y - (-0.052 + 0.55 * axoP.z * axoP.z));
-        mat3 J = rZ(-uGulp * 0.1);
-        vec3 hinge = vec3(0.62, -0.035, 0.0);
+        float jaw = smoothstep(0.72, 0.9, axoP.x) * smoothstep(-0.03, -0.09, axoP.y);
+        mat3 J = rZ(-uGulp * 0.07);
+        vec3 hinge = vec3(0.72, -0.05, 0.0);
         axoP = mix(axoP, hinge + J * (axoP - hinge), jaw);
         objectNormal = normalize(mix(objectNormal, J * objectNormal, jaw));
         axoP = axoLegs(axoP, objectNormal);`
@@ -231,74 +232,56 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
       fhead = 'varying vec4 vMask;' + SKIN
       color = `
         vec3 base = mix(uBody, uBelly, vMask.x);
-        // lomo un poco más intenso (más melanóforos arriba)
-        base = mix(base, base * vec3(0.92, 0.86, 0.94), smoothstep(0.06, 0.2, vModel.y) * (1.0 - vMask.x) * 0.6);
-        // pecas grandes + moteado fino
-        float sp = smoothstep(0.6, 0.78, n3(vModel * vec3(10.0, 12.0, 10.0))) * (1.0 - vMask.x);
-        sp += smoothstep(0.7, 0.82, n3(vModel * 26.0 + 4.0)) * (1.0 - vMask.x) * 0.6;
-        base = mix(base, base * vec3(0.55, 0.5, 0.62), clamp(sp, 0.0, 1.0) * uSpots);
-        // mejillas, poros, sonrisa, dedos
-        base = mix(base, mix(uBody, uGill, 0.75), vMask.y * 0.55);
-        base = mix(base, base * 0.78, porePattern() * 0.7);
-        float mz = vModel.z;
-        float mxc = 0.982 - 1.75 * mz * mz, myc = -0.052 + 0.55 * mz * mz;
-        float mg = length(vec2((vModel.x - mxc) * 0.6, vModel.y - myc));
-        float mouth = (1.0 - smoothstep(0.006, 0.011, mg)) * (1.0 - smoothstep(0.2, 0.235, abs(mz)));
-        base = mix(base, uGill * 0.42, mouth);
-        base = mix(base, mix(uBelly, uGill, 0.45), vMask.w * 0.7);
-        // surcos un pelín más oscuros (oclusión dentro del pliegue)
-        float gro = abs(cos((vModel.x + 0.33) * 3.14159 * 11.0 / 0.62));
-        base *= 1.0 - smoothstep(0.85, 1.0, gro) * flankMask() * 0.12;
+        float sp = dots(vModel * 9.5) + dots(vModel * 19.0 + 3.0) * 0.8;
+        base = mix(base, mix(uBody, uGill, 0.55), clamp(sp, 0.0, 1.0) * spotMask() * uSpots * (1.0 - vMask.x * 0.85));
+        base = mix(base, mix(uBody, uGill, 0.45), vMask.y * 0.45);
+        base = mix(base, mix(uBelly, uBody, 0.5), vMask.w * 0.5);
+        // interior de la boca: oscuro y en sombra; lengua rosada abajo y al fondo
+        vec3 mouthIn = mix(uGill, vec3(0.3, 0.04, 0.12), 0.68);
+        vec3 tongue = mix(uGill, vec3(1.0, 0.62, 0.68), 0.35);
+        float yy = vModel.y - 1.1 * vModel.z * vModel.z;
+        float tg = smoothstep(-0.112, -0.13, yy) * smoothstep(0.98, 0.9, vModel.x);
+        vec3 inside = mix(mouthIn, tongue, tg) * mix(0.75, 1.0, tg);
+        base = mix(base, inside, mouthInside());
         diffuseColor.rgb = base;`
-      normalMod = 'normal = bumpN(normal, -vViewPosition, skinHeight() * 0.0035);'
+      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.0018);'
       extra = `
         vec3 Vd = normalize(vViewPosition);
         float ndv = clamp(dot(normal, Vd), 0.0, 1.0);
-        // translucidez de piel fina en los bordes
-        outgoingLight += mix(uGill, uBody, 0.5) * pow(1.0 - ndv, 2.5) * 0.22;
-        // destellos iridiscentes (iridóforos): titilan al girar
-        vec3 cell = floor(vModel * 120.0);
-        float spark = step(0.985, h3(cell)) * (1.0 - vMask.x * 0.6);
-        float tw = pow(max(0.0, sin(dot(Vd, vec3(h3(cell + 1.0), h3(cell + 2.0), h3(cell + 3.0)) - 0.5) * 70.0 + uTime * 0.6)), 10.0);
-        outgoingLight += mix(vec3(1.0), uBelly, 0.4) * spark * tw * 0.55;
-        outgoingLight += vec3(1.0, 0.99, 0.96) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * (1.0 - vMask.x);`
+        outgoingLight += mix(uBody, uGill, 0.35) * pow(1.0 - ndv, 2.2) * 0.3;
+        outgoingLight += diffuseColor.rgb * 0.1;
+        outgoingLight += vec3(1.0, 0.99, 0.96) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.6 * (1.0 - vMask.x);`
     } else if (kind === 'gill') {
       fhead = 'varying vec4 vGill;'
       color = `
-        vec3 base = mix(uGill * 0.9, mix(uGill, uBody, 0.4), vGill.w);
-        base = mix(base, mix(uGill, vec3(1.0), 0.2), smoothstep(0.6, 1.0, vGill.x) * 0.45);
-        // capilares: vetas finas a lo largo del tallo
-        base *= 1.0 - (1.0 - vGill.w) * smoothstep(0.6, 1.0, sin(vGill.x * 90.0)) * 0.12;
+        vec3 base = mix(uGill * 0.9, mix(uGill, uBody, 0.12), vGill.w * 0.7);
+        base = mix(base, mix(uGill, vec3(1.0, 0.8, 0.85), 0.15), smoothstep(0.85, 1.0, vGill.w) * 0.6);
         diffuseColor.rgb = base;`
       extra = `
         vec3 Vd = normalize(vViewPosition);
         float ndv = clamp(dot(normal, Vd), 0.0, 1.0);
-        outgoingLight += mix(uGill, vec3(1.0, 0.85, 0.9), 0.35) * pow(1.0 - ndv, 2.0) * 0.28;
-        outgoingLight += uGill * vGill.w * 0.08;`
+        outgoingLight += uGill * pow(1.0 - ndv, 2.0) * 0.22;`
     } else if (kind === 'fin') {
       fhead = 'varying vec2 vFin;'
       color = `
-        float rays = smoothstep(0.55, 1.0, sin(vFin.y * 150.0) * 0.5 + 0.5) * 0.1;
-        vec3 base = mix(mix(uBody, uGill, 0.25), mix(uBelly, uBody, 0.4), vFin.x * 0.8);
-        base *= 1.0 - rays * (0.4 + vFin.x);
-        // borde algo más denso
-        base = mix(base, mix(uBody, uGill, 0.5), smoothstep(0.85, 1.0, vFin.x) * 0.35);
+        vec3 lilac = vec3(0.82, 0.66, 0.92);
+        vec3 base = mix(mix(uBody, uGill, 0.2), mix(uBody, lilac, 0.38), smoothstep(0.0, 0.9, vFin.x));
+        float vein = 1.0 - smoothstep(0.0, 0.08, abs(fract(vFin.y * 34.0 + vFin.x * 0.6) - 0.5) * 2.0 - 0.9);
+        base = mix(base, mix(uGill, lilac, 0.4), clamp(vein, 0.0, 1.0) * 0.35 * smoothstep(0.05, 0.4, vFin.x));
         diffuseColor.rgb = base;
-        diffuseColor.a = mix(0.96, 0.58, smoothstep(0.1, 0.95, vFin.x)) + smoothstep(0.9, 1.0, vFin.x) * 0.2;`
-      extra = 'outgoingLight += uGill * 0.1;'
+        diffuseColor.a = mix(0.95, 0.6, smoothstep(0.05, 0.9, vFin.x)) + smoothstep(0.93, 1.0, vFin.x) * 0.2;`
+      extra = 'outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.02, 0.55);'
     } else {
       fhead = 'varying vec3 vEyeL; varying vec3 vEyeF;'
       color = `
         vec3 d = normalize(vEyeL);
         float f = dot(d, vEyeF);
-        vec3 col = vec3(0.13, 0.08, 0.18);
-        float iris = smoothstep(0.86, 0.885, f) * (1.0 - smoothstep(0.945, 0.955, f));
-        vec3 tg = normalize(d - vEyeF * f);
-        float fib = 0.65 + 0.35 * sin(atan(tg.y, tg.x + tg.z) * 34.0);
-        vec3 ic = mix(uGill * 0.4, vec3(0.75, 0.55, 0.3), 0.3) * fib;
-        col = mix(col, ic, iris * 0.55);
-        col = mix(col, vec3(0.03, 0.02, 0.05), smoothstep(0.95, 0.958, f));
-        diffuseColor.rgb = col;`
+        diffuseColor.rgb = mix(vec3(0.16, 0.09, 0.15), vec3(0.08, 0.04, 0.08), smoothstep(0.6, 0.95, f));`
+      extra = `
+        // reflejos "pintados": fijos en pantalla, como en animación
+        float h1 = smoothstep(0.972, 0.982, dot(normal, normalize(vec3(-0.35, 0.5, 0.8))));
+        float h2 = smoothstep(0.992, 0.996, dot(normal, normalize(vec3(0.3, -0.28, 0.9))));
+        outgoingLight = mix(outgoingLight, vec3(1.0), max(h1, h2 * 0.8));`
     }
 
     sh.fragmentShader = sh.fragmentShader
@@ -312,12 +295,12 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
 
 export function makeMaterials(U: AxoUniforms) {
   const body = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.28,
-    sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ffd6e2'), envMapIntensity: 0.9,
+    roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.4,
+    sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd6e2'), envMapIntensity: 0.75,
   }), U, 'body')
   const gill = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.55, metalness: 0, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color('#ffe0ea'),
-    clearcoat: 0.25, envMapIntensity: 0.7,
+    roughness: 0.62, metalness: 0, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9fb8'),
+    clearcoat: 0.08, envMapIntensity: 0.45,
   }), U, 'gill')
   const fin = patch(new THREE.MeshPhysicalMaterial({
     roughness: 0.35, metalness: 0, clearcoat: 0.45, transparent: true, side: THREE.DoubleSide,

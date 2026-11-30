@@ -5,10 +5,11 @@ import * as THREE from 'three'
  * en dos hileras, como una pluma. Geometría en espacio del modelo.
  */
 
+// tallos tipo tentáculo: salen de detrás de la cabeza y se curvan hacia atrás
 const STALKS: [number, number, number][][] = [
-  [[0.47, 0.12, 0.17], [0.42, 0.22, 0.235], [0.33, 0.33, 0.29], [0.2, 0.43, 0.32]],
-  [[0.5, 0.05, 0.22], [0.43, 0.1, 0.32], [0.32, 0.15, 0.42], [0.18, 0.17, 0.5]],
-  [[0.53, -0.03, 0.23], [0.46, -0.07, 0.32], [0.36, -0.12, 0.41], [0.24, -0.18, 0.46]],
+  [[0.43, 0.27, 0.21], [0.39, 0.42, 0.28], [0.28, 0.58, 0.32], [0.12, 0.7, 0.3], [0.0, 0.74, 0.26]],
+  [[0.41, 0.13, 0.31], [0.32, 0.19, 0.49], [0.19, 0.24, 0.62], [0.03, 0.25, 0.7], [-0.08, 0.22, 0.72]],
+  [[0.44, -0.03, 0.33], [0.36, -0.07, 0.49], [0.24, -0.13, 0.6], [0.1, -0.21, 0.66], [0.0, -0.27, 0.66]],
 ]
 
 interface Buf { pos: number[]; nor: number[]; gill: number[]; idx: number[] }
@@ -50,24 +51,24 @@ export function buildGills(): THREE.BufferGeometry {
     STALKS.forEach((pts, gi) => {
       const phase = gi * 1.9 + (side > 0 ? 0 : 0.7)
       const stalk = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z * side)), false, 'centripetal')
-      tube(buf, stalk, 26, 9, 0.042, 0.013, (t) => [t, phase, side, 0])
+      tube(buf, stalk, 36, 12, 0.07, 0.026, (t) => [t, phase, side, 0])
 
       const lat = new THREE.Vector3(0, 0, side)
-      const n = 28
+      const n = 24
       for (let i = 0; i < n; i++) {
-        const t = 0.12 + (i / (n - 1)) * 0.86
+        const t = 0.3 + (i / (n - 1)) * 0.7
         stalk.getPointAt(t, P)
         stalk.getTangentAt(t, tan)
         W.crossVectors(tan, lat).normalize()
         for (const s of [1, -1]) {
-          const len = (0.105 * (1 - 0.6 * t) + 0.03) * (0.82 + rnd() * 0.36)
+          const len = (0.075 * (1 - 0.35 * t) + 0.03) * (0.88 + rnd() * 0.24)
           const fph = phase + rnd() * 2.4
           D.copy(W).multiplyScalar(s).addScaledVector(tan, 0.45 + rnd() * 0.2).addScaledVector(lat, 0.1 + rnd() * 0.18).normalize()
           const a = P.clone()
           const b = P.clone().addScaledVector(D, len * 0.55)
           const c = P.clone().addScaledVector(D, len).addScaledVector(tan, len * (0.3 + rnd() * 0.15)).addScaledVector(W, s * len * 0.12)
           const f = new THREE.QuadraticBezierCurve3(a, b, c)
-          tube(buf, f, 6, 5, 0.0125 * (1 - 0.3 * t), 0.004, (u) => [t + u * 0.06, fph, side, 0.4 + u * 0.6])
+          tube(buf, f, 5, 8, 0.026 * (1 - 0.2 * t), 0.015, (u) => [t + u * 0.06, fph, side, 0.4 + u * 0.6])
         }
       }
     })
@@ -84,4 +85,4 @@ export function buildGills(): THREE.BufferGeometry {
   return g
 }
 
-export const GILL_TIP = new THREE.Vector3(0.2, 0.43, 0.32)
+export const GILL_TIP = new THREE.Vector3(0.05, 0.73, 0.28)

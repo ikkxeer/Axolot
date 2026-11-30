@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Axolotl } from './three/axolotl/Axolotl'
+import { SKINS } from './lib/palette'
 
 // Laboratorio de desarrollo: ?az=0.6&el=0.2&d=4&skin=0
 const q = new URLSearchParams(location.search)
@@ -23,13 +24,7 @@ cam.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az)
 cam.lookAt(0, 0, 0)
 const axo = new Axolotl()
 scene.add(axo.group)
-const SK = [
-  { body: '#F4A6BC', belly: '#FFE6EC', gill: '#E0668C', spots: 0.12 },
-  { body: '#F6C377', belly: '#FFF1D6', gill: '#EE8A5C', spots: 0.25 },
-  { body: '#B9A2EC', belly: '#F0EAFD', gill: '#8A6AD8', spots: 0.35 },
-  { body: '#8ED8BD', belly: '#E6F8F0', gill: '#3FAF8F', spots: 0.55 },
-]
-axo.setSkin(SK[+(q.get('skin') ?? 0)])
+axo.setSkin(SKINS[+(q.get('skin') ?? 0)])
 let t = +(q.get('t') ?? 1.0)
 axo.ready.then(() => {
   const steps = +(q.get('n') ?? 150)
@@ -37,3 +32,9 @@ axo.ready.then(() => {
   renderer.render(scene, cam)
   ;(window as any).__ready = true
 })
+// encuadre de primer plano: ?tx=0.9&ty=-0.05 apunta la cámara a ese punto (relativo al centro del modelo)
+if (q.get('tx')) {
+  const tx = +(q.get('tx') ?? 0) - 0.36, ty = +(q.get('ty') ?? 0)
+  cam.position.add(new THREE.Vector3(tx, ty, 0))
+  cam.lookAt(tx, ty, 0)
+}
