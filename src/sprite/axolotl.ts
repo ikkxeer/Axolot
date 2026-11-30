@@ -1,4 +1,4 @@
-import { PAL, SKINS, type Skin } from '../lib/palette'
+import { PAL, type Skin } from '../lib/palette'
 
 /**
  * Ajolote pixel art generado por código (no hay imágenes): una rejilla de celdas
@@ -10,7 +10,9 @@ export const SH = 26
 
 const BODY = 1, BELLY = 2, GILL = 3, FIN = 4, EYE = 5, BLUSH = 6, MOUTH = 7, LINE = 8, SHINE = 9
 
-export function buildGrid(t: number): Uint8Array {
+export interface SpriteOpts { eyesClosed?: boolean; mouthOpen?: boolean; still?: boolean; happy?: boolean }
+
+export function buildGrid(t: number, o: SpriteOpts = {}): Uint8Array {
   const g = new Uint8Array(SW * SH)
   const set = (x: number, y: number, v: number, over = true) => {
     x = Math.round(x); y = Math.round(y)
@@ -18,7 +20,8 @@ export function buildGrid(t: number): Uint8Array {
     if (!over && g[y * SW + x]) return
     g[y * SW + x] = v
   }
-  const bob = Math.round(Math.sin(t * 2.2) * 0.6)
+  const bob = o.happy ? Math.round(Math.abs(Math.sin(t * 9)) * -2) : Math.round(Math.sin(t * 2.2) * 0.6)
+  if (o.still) t = t * 0.25
 
   // cuerpo + cabeza
   for (let y = 0; y < SH; y++) {
@@ -67,10 +70,12 @@ export function buildGrid(t: number): Uint8Array {
   feather(33, 8.5 + bob, 31, 0, 1.6)
   feather(31, 11 + bob, 24, 6, 3.2)
   // ojo, mejilla, sonrisa
-  set(39, 11 + bob, EYE); set(40, 11 + bob, EYE); set(39, 12 + bob, EYE); set(40, 12 + bob, EYE)
-  set(39, 11 + bob, SHINE)
+  if (o.eyesClosed) { set(38, 12 + bob, EYE); set(39, 12 + bob, EYE); set(40, 12 + bob, EYE) }
+  else if (o.happy) { set(38, 12 + bob, EYE); set(39, 11 + bob, EYE); set(40, 12 + bob, EYE) }
+  else { set(39, 11 + bob, EYE); set(40, 11 + bob, EYE); set(39, 12 + bob, EYE); set(40, 12 + bob, EYE); set(39, 11 + bob, SHINE) }
   set(38, 16 + bob, BLUSH); set(39, 16 + bob, BLUSH)
-  set(42, 16 + bob, MOUTH); set(43, 16 + bob, MOUTH); set(41, 15 + bob, MOUTH)
+  if (o.mouthOpen) { set(41, 16 + bob, MOUTH); set(42, 16 + bob, MOUTH); set(43, 16 + bob, MOUTH); set(42, 17 + bob, MOUTH); set(43, 17 + bob, MOUTH) }
+  else { set(42, 16 + bob, MOUTH); set(43, 16 + bob, MOUTH); set(41, 15 + bob, MOUTH) }
 
   // contorno (las branquias no lo llevan para que sigan siendo plumas finas)
   const out = new Uint8Array(g)
@@ -96,7 +101,7 @@ export function colorsFor(skin: Skin) {
     [BELLY]: skin.belly,
     [GILL]: skin.gill,
     [FIN]: shade(skin.body, 0.93),
-    [EYE]: PAL.plum,
+    [EYE]: PAL.ink,
     [BLUSH]: shade(skin.gill, 1.12),
     [MOUTH]: shade(skin.gill, 0.62),
     [LINE]: shade(skin.gill, 0.5),
@@ -105,8 +110,8 @@ export function colorsFor(skin: Skin) {
 }
 
 /** Dibuja el sprite en un contexto 2D. `px` = tamaño de cada píxel del sprite. */
-export function drawAxolotl(ctx: CanvasRenderingContext2D, ox: number, oy: number, px: number, t: number, skin: Skin, flip = false) {
-  const grid = buildGrid(t)
+export function drawAxolotl(ctx: CanvasRenderingContext2D, ox: number, oy: number, px: number, t: number, skin: Skin, flip = false, o: SpriteOpts = {}) {
+  const grid = buildGrid(t, o)
   const col = colorsFor(skin)
   for (let y = 0; y < SH; y++) {
     for (let x = 0; x < SW; x++) {
@@ -119,77 +124,3 @@ export function drawAxolotl(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   }
 }
 
-// ─────────────── láminas ilustradas (se convierten en texturas WebGL) ───────────────
-const rnd = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-
-function washes(ctx: CanvasRenderingContext2D, w: number, h: number, base: string, tints: string[], seed: number) {
-  const r = rnd(seed)
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  // manchas planas de acuarela (sin degradados)
-  tints.forEach((c, i) => {
-    ctx.fillStyle = c
-    ctx.globalAlpha = 0.55
-    ctx.beginPath()
-    const cx = w * (0.2 + 0.6 * r()), cy = h * (0.15 + 0.7 * r()), rad = w * (0.28 + 0.2 * r())
-    for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.3) {
-      const rr = rad * (0.75 + 0.35 * r() + 0.05 * i)
-      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr
-      a === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
-    }
-    ctx.closePath(); ctx.fill()
-  })
-  ctx.globalAlpha = 1
-}
-
-export function drawPlate(canvas: HTMLCanvasElement, variant: 0 | 1 | 2) {
-  const w = (canvas.width = 720)
-  const h = (canvas.height = 900)
-  const ctx = canvas.getContext('2d')!
-  ctx.imageSmoothingEnabled = false
-  const px = 11
-  const sx = (w - SW * px) / 2
-
-  if (variant === 0) {
-    // estanque: musgo de píxeles, burbujas y el ajolote flotando
-    washes(ctx, w, h, PAL.sky, ['#BFE3EE', '#CBEBDD', '#E2EEF8'], 11)
-    const r = rnd(5)
-    ctx.fillStyle = '#A9DCC6'
-    for (let i = 0; i < 9; i++) {
-      const bx = 40 + i * 76, bh = 120 + r() * 220
-      for (let k = 0; k < bh / px; k++) ctx.fillRect(bx + Math.round(Math.sin(k * 0.7 + i) * 1.2) * px, h - (k + 1) * px, px * 2, px)
-    }
-    ctx.fillStyle = '#FFFFFF'
-    ctx.globalAlpha = 0.8
-    for (let i = 0; i < 14; i++) { const s = px * (1 + Math.floor(r() * 2)); ctx.fillRect(Math.round((r() * w) / px) * px, Math.round((r() * h * 0.7) / px) * px, s, s) }
-    ctx.globalAlpha = 1
-    drawAxolotl(ctx, sx, 300, px, 1.2, SKINS[0])
-  } else if (variant === 1) {
-    // escritorio: una ventana de píxeles y la mascota asomando
-    washes(ctx, w, h, PAL.mint, ['#C4EADA', '#E2F6EE', '#CFE9F1'], 23)
-    const wx = 70, wy = 110, ww = w - 140, wh = 470
-    ctx.fillStyle = '#4A3B5C'; ctx.fillRect(wx + 12, wy + 12, ww, wh)
-    ctx.fillStyle = '#FFF6EC'; ctx.fillRect(wx, wy, ww, wh)
-    ctx.fillStyle = '#F7C6D3'; ctx.fillRect(wx, wy, ww, 44)
-    ctx.fillStyle = '#4A3B5C'
-    for (let i = 0; i < 3; i++) ctx.fillRect(wx + 20 + i * 26, wy + 15, 14, 14)
-    for (let i = 0; i < 7; i++) ctx.fillRect(wx + 30, wy + 90 + i * 44, 120 + ((i * 71) % 260), 14)
-    ctx.fillStyle = '#E4DBF6'; ctx.fillRect(wx + ww - 210, wy + 90, 170, 150)
-    ctx.fillStyle = '#4A3B5C'; ctx.fillRect(0, h - 150, w, 8)
-    drawAxolotl(ctx, sx + 30, h - 150 - SH * px + 12, px, 0.4, SKINS[1])
-  } else {
-    // cuatro pieles
-    washes(ctx, w, h, PAL.lavender, ['#D9CCF2', '#F4DDEA', '#EBE4FA'], 37)
-    SKINS.forEach((s, i) => {
-      const p = 6
-      const gx = (i % 2) * 330 + 28, gy = Math.floor(i / 2) * 400 + 90
-      ctx.fillStyle = '#FFF6EC'; ctx.fillRect(gx, gy, 300, 340)
-      ctx.fillStyle = s.bg === 'rose' ? PAL.rose : s.bg === 'peach' ? PAL.peach : s.bg === 'lavender' ? PAL.lavender : PAL.mint
-      ctx.fillRect(gx + 14, gy + 14, 272, 230)
-      drawAxolotl(ctx, gx + 150 - (SW * p) / 2, gy + 70, p, i * 0.9, s)
-      ctx.fillStyle = PAL.plum
-      ctx.font = '600 22px "Silkscreen", monospace'
-      ctx.fillText(`0${i + 1} ${s.name.toUpperCase()}`, gx + 16, gy + 290)
-    })
-  }
-}

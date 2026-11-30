@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react'
+import { gsap } from 'gsap'
+import { SW, SH, drawAxolotl } from '../sprite/axolotl'
+import { PAL, SKINS } from '../lib/palette'
+
+const W = 200, H = 112, FLOOR = 96
+
+interface Pellet { x: number; y: number; vy: number }
+interface Fx { x: number; y: number; t: number; kind: 'heart' | 'z' | 'bubble' }
+
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']
+
+/**
+ * Mini-aplicación jugable: así se vería Axolot en tu escritorio.
+ * Dar de comer, acariciar y dormir modifican sus necesidades en tiempo real.
+ */
+export default function Pond() {
+  const cv = useRef<HTMLCanvasElement>(null)
+  const [stats, setStats] = useState({ hunger: 58, mood: 72, energy: 46 })
+  const [skin, setSkin] = useState(0)
+  const [sleeping, setSleeping] = useState(false)
+  const [msg, setMsg] = useState('Nadando tranquilo')
+  const api = useRef<{ feed: () => void; pet: () => void; sleep: (v: boolean) => void } | null>(null)
+  const skinRef = useRef(0)
+  skinRef.current = skin
+
+  useEffect(() => {
+    const c = cv.current!
+    const ctx = c.getContext('2d')!
+    ctx.imageSmoothingEnabled = false
+    const st = { x: 70, tx: 120, dir: 1, eat: 0, happy: 0, sleep: false, t: 0, hunger: 58, mood: 72, energy: 46, wanderT: 2 }
+    const pellets: Pellet[] = []
+    const fx: Fx[] = []
+    let visible = false, raf = 0, last = performance.now(), uiT = 0
+
+    const say = (m: string) => setMsg(m)
+    api.current = {
+      feed: () => {
+        if (st.sleep) { say('Zzz… está dormido'); return }
+        for (let i = 0; i < 4; i++) pellets.push({ x: 24 + Math.random() * (W - 48), y: -4 - i * 9, vy: 0 })
+        say('¡Comida!')
+      },
+      pet: () => {
+        st.happy = 1.6
+        st.mood = Math.min(100, st.mood + 16)
+        for (let i = 0; i < 3; i++) fx.push({ x: st.x + (Math.random() - 0.5) * 16, y: FLOOR - 30, t: i * -0.15, kind: 'heart' })
+        say(st.sleep ? 'Sonríe en sueños' : '¡Le encanta!')
+      },
+      sleep: (v) => { st.sleep = v; say(v ? 'Buenas noches' : 'Se despereza') },
+    }
+
+    const draw = () => {
+      // agua con bandas de luz pixeladas
+      ctx.fillStyle = st.sleep ? '#9FB7C9' : '#BFE6E0'
+      ctx.fillRect(0, 0, W, H)
+      ctx.fillStyle = st.sleep ? '#A9C0D2' : '#CFF0EA'
+      for (let i = 0; i < 6; i++) {
+        const y = 10 + i * 13 + Math.round(Math.sin(st.t * 0.8 + i) * 2)
+        ctx.fillRect((i * 37 + Math.round(st.t * 6)) % (W + 40) - 40, y, 26, 1)
+      }
+      // arena y plantas
+      ctx.fillStyle = '#F3D9C0'; ctx.fillRect(0, FLOOR, W, H - FLOOR)
+      ctx.fillStyle = '#E8C6A6'
+      for (let i = 0; i < W; i += 7) ctx.fillRect(i + ((i * 13) % 5), FLOOR + 3 + ((i * 7) % 6), 2, 1)
+      ctx.fillStyle = st.sleep ? '#7FB0A0' : '#8FD3B8'
+      for (const px of [14, 22, 160, 170, 182]) {
+        const hgt = 14 + (px % 9)
+        for (let k = 0; k < hgt; k++) ctx.fillRect(px + Math.round(Math.sin(st.t * 1.6 + k * 0.4 + px) * 1.2), FLOOR - k, 2, 1)
+      }
+      // comida
+      ctx.fillStyle = '#C98A5A'
+      for (const p of pellets) ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2)
+      // ajolote
+      const sx = Math.round(st.x - SW / 2), sy = FLOOR - SH + 3
+      drawAxolotl(ctx, sx, sy, 1, st.sleep ? st.t * 0.2 : st.t, SKINS[skinRef.current], st.dir < 0, {
+        eyesClosed: st.sleep, mouthOpen: st.eat > 0, still: st.sleep, happy: st.happy > 0,
+      })
+      // efectos
+      for (const f of fx) {
+        if (f.t < 0) continue
+        const y = Math.round(f.y - f.t * 14)
+        if (f.kind === 'heart') {
+          ctx.fillStyle = PAL.coral
+          HEART.forEach((row, r) => [...row].forEach((ch, q) => { if (ch === '#') ctx.fillRect(Math.round(f.x) + q, y + r, 1, 1) }))
+        } else if (f.kind === 'z') {
+          ctx.fillStyle = PAL.ink
+          const x = Math.round(f.x + f.t * 6)
+          ctx.fillRect(x, y, 4, 1); ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1); ctx.fillRect(x, y + 3, 4, 1)
+        } else {
+          ctx.fillStyle = '#FFFFFF'
+          ctx.fillRect(Math.round(f.x), y, 2, 2)
+        }
+      }
+      if (st.sleep) { ctx.fillStyle = 'rgba(47,37,66,0.18)'; ctx.fillRect(0, 0, W, H) }
+    }
+
+    const step = (dt: number) => {
+      st.t += dt
+      // necesidades
+      if (st.sleep) { st.energy = Math.min(100, st.energy + dt * 6); st.hunger = Math.max(0, st.hunger - dt * 0.4) }
+      else { st.energy = Math.max(0, st.energy - dt * 0.5); st.hunger = Math.max(0, st.hunger - dt * 0.9); st.mood = Math.max(0, st.mood - dt * 0.35) }
+      st.happy = Math.max(0, st.happy - dt)
+      st.eat = Math.max(0, st.eat - dt)
+      // comida que cae
+      for (const p of pellets) { if (p.y < FLOOR - 1) { p.vy = Math.min(p.vy + dt * 60, 22); p.y = Math.min(FLOOR - 1, p.y + p.vy * dt) } }
+      // decide destino
+      const mouthX = () => st.x + st.dir * 20
+      if (!st.sleep) {
+        const landed = pellets.filter((p) => p.y > 10)
+        if (landed.length) {
+          landed.sort((a, b) => Math.abs(a.x - st.x) - Math.abs(b.x - st.x))
+          st.tx = landed[0].x - st.dir * 0
+          const target = landed[0]
+          if (Math.abs(target.x - mouthX()) < 4 && target.y > FLOOR - 8) {
+            pellets.splice(pellets.indexOf(target), 1)
+            st.eat = 0.45
+            st.hunger = Math.min(100, st.hunger + 11)
+            st.mood = Math.min(100, st.mood + 3)
+          }
+          const goal = target.x - st.dir * 20
+          const d = goal - st.x
+          if (Math.abs(d) > 1) { st.dir = target.x > st.x ? 1 : -1; st.x += Math.sign(d) * Math.min(Math.abs(d), dt * 26) }
+        } else {
+          st.wanderT -= dt
+          if (st.wanderT < 0) { st.tx = 30 + Math.random() * (W - 60); st.wanderT = 3 + Math.random() * 4 }
+          const d = st.tx - st.x
+          if (Math.abs(d) > 1 && st.eat <= 0) { st.dir = Math.sign(d); st.x += Math.sign(d) * Math.min(Math.abs(d), dt * (st.energy < 20 ? 7 : 14)) }
+        }
+        if (Math.random() < dt * 0.6) fx.push({ x: mouthX(), y: FLOOR - 16, t: 0, kind: 'bubble' })
+      } else if (Math.random() < dt * 0.9) fx.push({ x: st.x + st.dir * 14, y: FLOOR - 26, t: 0, kind: 'z' })
+      st.x = Math.max(24, Math.min(W - 24, st.x))
+      for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t > 2.2) fx.splice(i, 1) }
+    }
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      if (!visible) { last = now; return }
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      step(dt)
+      draw()
+      uiT += dt
+      if (uiT > 0.25) { uiT = 0; setStats({ hunger: st.hunger, mood: st.mood, energy: st.energy }) }
+    }
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting })
+    io.observe(c)
+    raf = requestAnimationFrame(loop)
+    const click = (e: PointerEvent) => {
+      const r = c.getBoundingClientRect()
+      const x = ((e.clientX - r.left) / r.width) * W
+      if (Math.abs(x - st.x) < 26) api.current?.pet()
+    }
+    c.addEventListener('pointerdown', click)
+    draw()
+    return () => { cancelAnimationFrame(raf); io.disconnect(); c.removeEventListener('pointerdown', click) }
+  }, [])
+
+  const toggleSleep = () => { const v = !sleeping; setSleeping(v); api.current?.sleep(v) }
+  const bar = (label: string, v: number, key: string) => (
+    <div className="pond-stat" key={key}>
+      <span className="mono">{label}</span>
+      <i><b style={{ transform: `scaleX(${v / 100})` }} /></i>
+      <span className="mono pond-num">{Math.round(v)}</span>
+    </div>
+  )
+
+  return (
+    <div className="pond" data-pond>
+      <div className="pond-bar">
+        <span className="pond-dots"><i /><i /><i /></span>
+        <span className="mono">axolot.app</span>
+        <span className="pond-skins" role="group" aria-label="Piel">
+          {SKINS.map((s, i) => (
+            <button key={s.id} aria-label={s.name} aria-pressed={skin === i} onClick={() => setSkin(i)} style={{ background: s.body }} data-cursor="link" />
+          ))}
+        </span>
+      </div>
+      <div className="pond-body">
+        <canvas ref={cv} width={W} height={H} className="pond-canvas" data-cursor="pet" aria-label="Estanque con el ajolote. Pulsa para acariciarlo." />
+        <div className="pond-side">
+          <p className="pond-msg pixel">{msg}</p>
+          {bar('Hambre', stats.hunger, 'h')}
+          {bar('Ánimo', stats.mood, 'm')}
+          {bar('Energía', stats.energy, 'e')}
+          <div className="pond-actions">
+            <button onClick={(e) => { api.current?.feed(); pop(e) }} data-cursor="link">Dar de comer</button>
+            <button onClick={(e) => { api.current?.pet(); pop(e) }} data-cursor="link">Acariciar</button>
+            <button onClick={(e) => { toggleSleep(); pop(e) }} data-cursor="link">{sleeping ? 'Despertar' : 'Dormir'}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function pop(e: React.MouseEvent) {
+  gsap.fromTo(e.currentTarget, { scale: 0.94 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' })
+}

@@ -1,57 +1,53 @@
 import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
+import PixelSprite from './PixelSprite'
 import { EASE } from '../lib/eases'
-import { revealScreen, wipe } from '../gl/transition'
+import { revealScreen, wipe } from '../three/transition'
 import { hex, PAL } from '../lib/palette'
 
-/**
- * Pantalla de carga: empieza cubierta de tinta ciruela y la mancha se retira dejando
- * ver el papel. El contador sube mientras se preparan las fuentes y los shaders.
- */
+/** Carga: el sprite cruza la línea mientras se genera la malla 3D; luego la tinta se retira. */
 export default function Loader({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const num = useRef<HTMLSpanElement>(null)
-  const state = useRef({ v: 0 })
-  const finished = useRef(false)
+  const walker = useRef<HTMLDivElement>(null)
+  const st = useRef({ v: 0 })
+  const done = useRef(false)
+
+  const paint = () => {
+    const v = st.current.v
+    if (num.current) num.current.textContent = String(Math.round(v)).padStart(3, '0')
+    if (walker.current) walker.current.style.transform = `translateX(${v}%)`
+  }
 
   useEffect(() => {
-    wipe.color = hex(PAL.plum)
-    const tween = gsap.to(state.current, {
-      v: 88, duration: 2.2, ease: 'power2.out',
-      onUpdate: () => { if (num.current) num.current.textContent = String(Math.round(state.current.v)).padStart(3, '0') },
-    })
-    return () => { tween.kill() }
+    wipe.color = hex(PAL.ink)
+    const tw = gsap.to(st.current, { v: 86, duration: 3, ease: 'power2.out', onUpdate: paint })
+    return () => { tw.kill() }
   }, [])
 
   useEffect(() => {
-    if (!ready || finished.current) return
-    finished.current = true
-    gsap.killTweensOf(state.current)
-    const tl = gsap.timeline()
-    tl.to(state.current, {
-      v: 100, duration: 0.7, ease: 'power1.out',
-      onUpdate: () => { if (num.current) num.current.textContent = String(Math.round(state.current.v)).padStart(3, '0') },
-    })
-      .to('.loader-word, .loader-meta', { yPercent: -120, duration: 0.8, ease: EASE.ink, stagger: 0.06 }, '+=0.25')
+    if (!ready || done.current) return
+    done.current = true
+    gsap.killTweensOf(st.current)
+    gsap.timeline()
+      .to(st.current, { v: 100, duration: 0.6, ease: 'power1.out', onUpdate: paint })
+      .to('.loader [data-out]', { yPercent: -120, duration: 0.8, ease: EASE.ink, stagger: 0.05 }, '+=0.2')
+      .to('.loader-track', { scaleX: 0, transformOrigin: 'right', duration: 0.6, ease: EASE.ink }, '<')
       .add(() => {
-        // el DOM ciruela se sustituye por la tinta del shader, sin salto visible
-        wipe.origin = [0.1, -0.2]
-        wipe.cover = 1
-        wipe.reveal = 0
-        wipe.active = true
+        Object.assign(wipe, { cover: 1, reveal: 0, active: true })
         if (root.current) root.current.style.display = 'none'
-        revealScreen([0.1, -0.15], 2.1)
+        revealScreen([0.0, -0.2], 2.0)
         onDone()
       })
   }, [ready, onDone])
 
   return (
     <div ref={root} className="loader" role="status" aria-label="Cargando">
-      <div className="loader-inner">
-        <span className="loader-mask"><span className="loader-word">Axolot</span></span>
-        <span className="loader-mask"><span className="loader-meta pixel">cargando agua <span ref={num}>000</span></span></span>
+      <div className="loader-top mono"><span className="mask"><span data-out>Ambystoma mexicanum</span></span><span className="mask"><span data-out>Generando malla · <span ref={num}>000</span></span></span></div>
+      <p className="loader-word"><span className="mask"><span data-out>Axolot</span></span></p>
+      <div className="loader-track">
+        <div className="loader-walker-wrap"><div ref={walker} className="loader-walker"><PixelSprite className="loader-sprite" /></div></div>
       </div>
     </div>
   )
 }
-
