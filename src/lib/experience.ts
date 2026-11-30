@@ -14,7 +14,7 @@ const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.75, rx: 0.08, 
 
 /** Encuadre de cada capítulo (escritorio 16:9; World lo adapta a vertical). */
 const POSES: Record<string, Pose> = {
-  inicio: P({ x: 0.25, y: -0.12, s: 1.08, energy: 0.3 }),
+  inicio: P({ x: 0.25, y: -0.12, s: 1.08, ry: -1.02, el: 0.18, energy: 0.22 }),
   manifiesto: P({ x: 2.05, y: -1.15, s: 0.62, ry: -1.15, rz: 0.08, energy: 0.75 }),
   anatomia: P({ x: -0.55, y: -0.1, s: 1.0, ry: -0.6, el: 0.16, dist: 6.4, energy: 0.18 }),
   pixel: P({ x: 1.0, y: -0.15, s: 1.02, energy: 0.4 }),

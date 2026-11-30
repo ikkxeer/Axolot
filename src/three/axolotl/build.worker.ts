@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { BOUNDS, FRONT, REAR, parts, sdf, type Parts } from './sdf'
+import { BOUNDS, FIN_TIP_X, FRONT, HEAD, REAR, parts, sdf, tailT, tailY, tailZ, type Parts } from './sdf'
 
 /**
  * Malla del cuerpo con "surface nets" sobre el SDF + aletas membranosas.
@@ -75,13 +75,13 @@ function buildBody(h: number) {
   const count = pos.length / 3
   const P = new Float32Array(pos)
   const N = new Float32Array(count * 3)
-  const mask = new Float32Array(count * 4) // vientre, mejilla, boca, dedos
+  const mask = new Float32Array(count * 4) // vientre, mejilla, profundidad de la boca, pata
   const anim = new Float32Array(count * 4) // cabeza, pata, fase, -
   const pivot = new Float32Array(count * 3)
   const leg2 = new Float32Array(count * 4) // codo (xyz) + peso del antebrazo
   const leg3 = new Float32Array(count * 4) // muñeca (xyz) + peso de los dedos
   const e = 0.0035
-  const pr: Parts = { d: 0, core: 0, legs: 0, front: 0, groove: 0 }
+  const pr: Parts = { d: 0, core: 0, legs: 0, front: 0 }
   for (let q = 0; q < count; q++) {
     let x = P[q * 3], y = P[q * 3 + 1], z = P[q * 3 + 2]
     for (let it = 0; it < 2; it++) {
@@ -103,14 +103,14 @@ function buildBody(h: number) {
     const side = z >= 0 ? 1 : -1
     const L = isFront ? FRONT : REAR
 
-    const belly = Math.max(smooth(0.1, -0.55, ny_), legW * 0.35)
-    const cx = x - 0.86, cy = y + 0.02, cz = Math.abs(z) - 0.29
-    const cheek = Math.exp(-(cx * cx * 60 + cy * cy * 90 + cz * cz * 110))
-    const mouth = x > 0.85 ? 1 - smooth(0.0, 0.011, pr.groove) : 0
-    const toes = legW * smooth(0.05, 0.12, Math.hypot(x - L.w[0], (Math.abs(z) - L.w[2]) * 1.0))
-    mask.set([belly, cheek, mouth, toes], q * 4)
+    const chin = smooth(0.32, 0.92, x) * smooth(-0.01, -0.27, y)
+    const belly = Math.max(smooth(0.08, -0.63, ny_), chin) * (1 - legW * 0.72)
+    const cx = x - 0.83, cy = y + 0.005, cz = Math.abs(z) - 0.37
+    const cheek = Math.exp(-(cx * cx * 65 + cy * cy * 95 + cz * cz * 95))
+    const mouth = Math.max(0, -pr.core) * smooth(0.80, 0.87, x)
+    mask.set([belly, cheek, mouth, legW], q * 4)
 
-    const headW = smooth(0.12, 0.4, x) * (1 - legW)
+    const headW = smooth(0.10, 0.40, x) * (1 - legW)
     // marcha en diagonal: delantera izq. con trasera dcha.
     const phase = (isFront ? 0 : Math.PI) + (side > 0 ? 0 : Math.PI)
     anim.set([headW, legW, phase, isFront ? 1 : 0], q * 4)
@@ -120,9 +120,9 @@ function buildBody(h: number) {
     const dx = L.w[0] - L.s[0], dy = L.w[1] - L.s[1], dz = L.w[2] - L.s[2]
     const tt = ((x - L.s[0]) * dx + (y - L.s[1]) * dy + (az - L.s[2]) * dz) / (dx * dx + dy * dy + dz * dz)
     const lowerW = legW * smooth(0.38, 0.6, tt)
-    const toeW = legW * smooth(0.035, 0.085, Math.hypot(x - L.w[0] - 0.02, az - L.w[2] - 0.012)) * smooth(0.75, 0.95, tt)
+    const toeW = legW * smooth(0.035, 0.085, Math.hypot(x - L.palm[0], az - L.palm[2])) * smooth(0.75, 0.95, tt)
     leg2.set([L.e[0], L.e[1], L.e[2] * side, lowerW], q * 4)
-    leg3.set([L.w[0] + 0.02, L.w[1], (L.w[2] + 0.012) * side, toeW], q * 4)
+    leg3.set([L.palm[0], L.palm[1], L.palm[2] * side, toeW], q * 4)
   }
 
   // corrige la orientación de cada triángulo con el gradiente
@@ -138,67 +138,65 @@ function buildBody(h: number) {
   return { position: P, normal: N, index: I, mask, anim, pivot, leg2, leg3 }
 }
 
-/** Busca el borde del cuerpo en vertical (z = 0) entre y=from y y=to. */
-function surfaceY(x: number, from: number, to: number) {
-  if (sdf(x, to, 0) > 0) return null
-  let a = from, b = to
-  for (let i = 0; i < 26; i++) {
+/** Intersección del núcleo con el plano medio de la membrana. */
+function surfaceY(x: number, far: number, mid: number, z: number) {
+  if (sdf(x, mid, z) > 0) return mid
+  let a = far, b = mid
+  for (let i = 0; i < 20; i++) {
     const m = (a + b) / 2
-    if (sdf(x, m, 0) > 0) a = m
+    if (sdf(x, m, z) > 0) a = m
     else b = m
   }
   return (a + b) / 2
 }
 
 function buildFin() {
-  const cols = 120, rows = 18
-  const xStart = 0.02, xEnd = -1.8
+  const cols = 112, rows = 12
+  const start = -0.27
   const P: number[] = [], V: number[] = [], idx: number[] = []
-  for (let c = 0; c < cols; c++) {
-    const u = c / (cols - 1)
-    const x = xStart + (xEnd - xStart) * u
-    const top = surfaceY(x, 0.45, 0.0)
-    const bot = surfaceY(x, -0.45, 0.0)
-    const center = 0.0
-    const tTop = top ?? center
-    const tBot = bot ?? center
-    // aleta grande y ondulada: cresta baja en el lomo que crece hacia la cola
-    const wave = 1 + 0.1 * Math.sin(x * 11 + 0.6) + 0.05 * Math.sin(x * 23)
-    let hd = (0.06 * smooth(0.02, -0.2, x) + 0.27 * smooth(-0.25, -1.0, x)) * wave
-    let hv = 0.24 * smooth(-0.45, -1.05, x) * (1 + 0.1 * Math.sin(x * 9 + 2.0))
-    const tipK = x < -1.5 ? Math.sqrt(Math.max(0, 1 - ((x + 1.5) / 0.3) ** 2)) : 1
-    hd *= tipK
-    hv *= tipK
-    const yTopEdge = tTop + hd
-    const yBotEdge = tBot - hv
-    for (let r = 0; r < rows; r++) {
-      const w = r / (rows - 1)
-      const y = yBotEdge + (yTopEdge - yBotEdge) * w
-      let fv = 0
-      if (y > tTop) fv = (y - tTop) / Math.max(hd, 1e-4)
-      else if (y < tBot) fv = (tBot - y) / Math.max(hv, 1e-4)
-      P.push(x, y, 0)
-      V.push(Math.min(1, fv), u)
+  for (const side of [1, -1]) {
+    const offset = P.length / 3
+    for (let c = 0; c < cols; c++) {
+      const u = Math.sin(c / (cols - 1) * Math.PI * 0.5)
+      const x = start + (FIN_TIP_X - start) * u
+      const t = tailT(x)
+      const center = tailY(t) + 0.006 * smooth(0.86, 1, u)
+      const z = tailZ(t) + 0.022 * smooth(0.86, 1, u)
+      const surface = surfaceY(x, center + side * 0.40, center, z)
+      const wave = 1 + 0.083 * Math.sin(u * 16 - 0.2) + 0.037 * Math.sin(u * 29 + 1.2)
+      const end = Math.max(0, (u - 0.77) / 0.23)
+      const taper = Math.sqrt(Math.max(0, 1 - end * end))
+      const height = (side > 0
+        ? 0.326 * smooth(0, 0.64, u)
+        : 0.29 * smooth(0.10, 0.59, u)) * wave * taper
+      // La base queda dentro de la piel y se une a la mitad opuesta en la punta.
+      const root = surface - side * 0.017 * (1 - smooth(0.82, 0.94, u))
+      const tip = surface + side * height
+      for (let r = 0; r < rows; r++) {
+        const w = r / (rows - 1)
+        P.push(x, root + (tip - root) * w, z + side * height * 0.16 * Math.sin(w * Math.PI * 0.8))
+        V.push(w, u)
+      }
     }
-  }
-  for (let c = 0; c < cols - 1; c++) for (let r = 0; r < rows - 1; r++) {
-    const a = c * rows + r, b = a + rows
-    idx.push(a, b, a + 1, b, b + 1, a + 1)
+
+    for (let c = 0; c < cols - 1; c++) for (let r = 0; r < rows - 1; r++) {
+      const a = offset + c * rows + r, b = a + rows
+      if (side > 0) idx.push(a, a + 1, b, b, a + 1, b + 1)
+      else idx.push(a, b, a + 1, b, b + 1, a + 1)
+    }
   }
   return { position: new Float32Array(P), fin: new Float32Array(V), index: new Uint32Array(idx) }
 }
 
 function eyeCenter() {
-  // desde el centro de la cabeza hacia el frente-lateral, hasta la piel; el ojo asoma un poco
-  const c = [0.6, 0.06, 0]
-  const dir = [0.36, 0.07, 0.25]
-  const l = Math.hypot(dir[0], dir[1], dir[2])
-  const d = dir.map((v) => v / l)
+  const dir = [0.77, 0.105, 0.63]
   let t = 0
-  while (t < 0.8 && sdf(c[0] + d[0] * t, c[1] + d[1] * t, c[2] + d[2] * t) < 0) t += 0.002
-  const k = t - 0.034
-  return [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k]
+  while (t < 0.65 && sdf(HEAD.x + dir[0] * t, HEAD.y + dir[1] * t, dir[2] * t) < 0) t += 0.001
+  const inset = t - 0.019
+  const x = HEAD.x + dir[0] * inset, y = HEAD.y + dir[1] * inset, z = dir[2] * inset
+  return { x, y, z, yaw: Math.atan2(z / (HEAD.rz ** 2), (x - HEAD.x) / (HEAD.rx ** 2)) }
 }
+
 self.onmessage = (ev: MessageEvent<{ res: number }>) => {
   const t0 = performance.now()
   const body = buildBody(ev.data.res)

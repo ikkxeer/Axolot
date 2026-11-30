@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { buildGills, GILL_TIP } from './gills'
+import { BODY_CENTER_X } from './sdf'
 import { makeMaterials, makeUniforms, type AxoUniforms } from './materials'
 
 export interface SkinColors { body: string; belly: string; gill: string; spots: number }
@@ -8,10 +9,10 @@ export interface SkinColors { body: string; belly: string; gill: string; spots: 
 /** Puntos de interés en espacio del modelo (para etiquetas HTML ancladas al 3D). */
 export const ANCHORS = {
   gills: GILL_TIP.clone(),
-  eye: new THREE.Vector3(0.9, 0.12, 0.23),
-  smile: new THREE.Vector3(0.99, -0.08, 0.09),
-  tail: new THREE.Vector3(-1.1, 0.24, 0),
-  hand: new THREE.Vector3(0.47, -0.37, 0.47),
+  eye: new THREE.Vector3(0.93, 0.14, 0.30),
+  smile: new THREE.Vector3(1, -0.11, 0.10),
+  tail: new THREE.Vector3(-1.29, 0.31, 0.14),
+  hand: new THREE.Vector3(0.53, -0.39, 0.51),
 }
 
 /**
@@ -47,7 +48,7 @@ export class Axolotl {
       w.onmessage = (e) => { resolve(e.data); w.terminate() }
       w.onerror = (e) => { reject(e); w.terminate() }
       const coarse = window.matchMedia('(pointer: coarse)').matches
-      w.postMessage({ res: coarse ? 0.0145 : 0.0118 })
+      w.postMessage({ res: coarse ? 0.0145 : 0.0106 })
     })
 
     // cuerpo
@@ -68,11 +69,10 @@ export class Axolotl {
     const fg = new THREE.BufferGeometry()
     const fn = data.fin.position.length / 3
     fg.setAttribute('position', new THREE.BufferAttribute(data.fin.position, 3))
-    fg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(fn * 3).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3))
     fg.setAttribute('aFin', new THREE.BufferAttribute(data.fin.fin, 2))
     fg.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(fn * 4), 4))
-    fg.setAttribute('aPivot', new THREE.BufferAttribute(new Float32Array(fn * 3), 3))
     fg.setIndex(new THREE.BufferAttribute(data.fin.index, 1))
+    fg.computeVertexNormals()
     const fin = new THREE.Mesh(fg, mats.fin)
     fin.renderOrder = 3
 
@@ -81,23 +81,23 @@ export class Axolotl {
     gills.renderOrder = 2
 
     // ojos
-    const [ex, ey, ez] = data.eye as number[]
+    const { x: ex, y: ey, z: ez, yaw } = data.eye
     const eyes: THREE.BufferGeometry[] = []
     for (const s of [1, -1]) {
-      const g = new THREE.SphereGeometry(0.082, 40, 30)
+      const g = new THREE.SphereGeometry(1, 40, 28)
+      g.scale(0.058, 0.096, 0.090)
+      g.rotateY(-s * yaw)
       g.translate(ex, ey, ez * s)
       const n = g.attributes.position.count
       g.setAttribute('aCenter', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [ex, ey, ez * s][i % 3]), 3))
       g.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4))
-      g.setAttribute('aPivot', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
       eyes.push(g)
     }
     const eyeMesh = new THREE.Mesh(mergeSimple(eyes), mats.eye)
     ANCHORS.eye.set(ex, ey + 0.05, ez)
 
     for (const m of [body, fin, gills, eyeMesh]) { m.frustumCulled = false; this.pivot.add(m) }
-    // centrado: el animal mide de -1.76 a 1.0 en X
-    this.pivot.position.x = 0.36
+    this.pivot.position.x = BODY_CENTER_X
     if (import.meta.env.DEV) console.info(`[axolotl] malla en ${Math.round(data.ms)} ms · ${data.body.position.length / 3} vértices`)
   }
 
