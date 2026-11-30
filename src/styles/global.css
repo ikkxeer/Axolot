@@ -48,9 +48,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 .pixel { font-family: var(--pixel); font-weight: 500; letter-spacing: 0.02em; }
-.mask { display: block; overflow: hidden; }
+.mask { display: block; overflow: hidden; padding: 0.06em 0.12em 0.14em 0; margin: -0.06em -0.12em -0.14em 0; }
 .mask > * { display: block; }
-.sl-mask { padding: 0.08em 0.06em 0.16em; margin: -0.08em -0.06em -0.16em; }
+/* las máscaras dejan sitio a la sombra 3D y al trazo grueso de la tipografía */
+.sl-mask { padding: 0.14em 0.16em 0.24em 0.1em; margin: -0.14em -0.16em -0.24em -0.1em; }
 .lede { color: var(--ink-soft); max-width: 36ch; font-size: clamp(1rem, 1.18vw, 1.22rem); font-weight: 500; }
 
 .h2 { font-family: var(--display); font-size: clamp(2.8rem, 6.2vw, 7.2rem); line-height: 0.92; letter-spacing: -0.01em; color: var(--ink); }
@@ -292,7 +293,7 @@ section { position: relative; padding: 0 var(--gut); }
 .btn-mega small { font-size: 0.8rem; margin-top: 0.4rem; text-shadow: none; }
 .adopt-small { color: var(--ink-soft); font-size: 0.85rem; }
 .foot { margin-top: auto; padding: 12vh var(--gut) 100px; }
-.foot-word { font-family: var(--display); font-size: 27vw; line-height: 0.8; text-align: center; color: var(--paper); -webkit-text-stroke: 5px var(--berry); text-shadow: 0.04em 0.04em 0 var(--hot); overflow: hidden; padding: 0.05em 0 0.08em; }
+.foot-word { font-family: var(--display); font-size: 27vw; line-height: 0.8; text-align: center; color: var(--paper); -webkit-text-stroke: 5px var(--berry); text-shadow: 0.04em 0.04em 0 var(--hot); overflow: hidden; padding: 0.06em 0.12em 0.16em; }
 .foot-row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: 1.2rem; font-size: 0.9rem; }
 
 /* ═══════════════ móvil ═══════════════ */

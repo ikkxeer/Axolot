@@ -270,7 +270,7 @@ export function initExperience(world: World, reduced: boolean): Experience {
         },
       })
       panels.forEach((p) => {
-        const name = split(p.querySelector('.flavor-name')!, 'chars', 'chars')
+        const name = split(p.querySelector('.flavor-name')!, 'lines,chars', 'lines')
         gsap.from(name.chars, { yPercent: 120, scaleY: 1.6, duration: 1, ease: 'elastic.out(1, 0.55)', stagger: 0.05, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 70%', toggleActions: 'play none none reverse' } })
         gsap.from(p.querySelector('.facts'), { y: 120, rotate: 8, autoAlpha: 0, duration: 1.1, ease: EASE.float, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 55%', toggleActions: 'play none none reverse' } })
         gsap.from(p.querySelector('.flavor-sticker'), { scale: 0, rotate: -90, duration: 1, ease: 'elastic.out(1, 0.5)', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 50%', toggleActions: 'play none none reverse' } })
