@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
+import { gsap } from 'gsap'
 import PixelSprite from './PixelSprite'
 import { coverScreen, revealScreen, toWorld, wipe } from '../lib/wipe'
 import { hex, PAL } from '../lib/palette'
@@ -62,6 +63,26 @@ export function MenuBar() {
 /** Dock: los capítulos son "apps". Ampliación magnética al pasar el ratón. */
 export function Dock() {
   const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (window.matchMedia('(pointer: coarse)').matches) return
+    const dock = ref.current!
+    const items = [...dock.querySelectorAll<HTMLElement>('.dock-item')]
+    const BASE = 40, MAX = 58, REACH = 140
+    // ampliación real (tamaño, no escala): los vecinos se apartan y la barra crece con ellos
+    const move = (e: PointerEvent) => {
+      items.forEach((it) => {
+        const r = it.getBoundingClientRect()
+        const d = Math.abs(e.clientX - (r.left + r.width / 2))
+        const f = Math.cos(Math.min(d / REACH, 1) * Math.PI / 2)
+        const size = BASE + (MAX - BASE) * f * f
+        gsap.to(it, { width: size, height: size, duration: 0.22, ease: 'power3.out', overwrite: 'auto' })
+      })
+    }
+    const leave = () => gsap.to(items, { width: BASE, height: BASE, duration: 0.45, ease: 'power3.out', overwrite: 'auto' })
+    dock.addEventListener('pointermove', move)
+    dock.addEventListener('pointerleave', leave)
+    return () => { dock.removeEventListener('pointermove', move); dock.removeEventListener('pointerleave', leave) }
+  }, [])
   return (
     <nav ref={ref} className="dock" aria-label="Capítulos">
       {CHAPTERS.map((c, i) => (

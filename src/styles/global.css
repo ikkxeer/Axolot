@@ -105,10 +105,9 @@ section { position: relative; padding: 0 var(--gut); }
 
 /* ───────── dock (monocromo) ───────── */
 .dock { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid rgba(28, 20, 32, 0.08); border-radius: 18px; background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 10px 30px -14px rgba(28, 20, 32, 0.35); }
-.dock-item { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: rgba(28, 20, 32, 0.7); transition: background 0.25s, color 0.25s, transform 0.3s var(--spring); }
-.dock-item:hover { transform: translateY(-2px); }
+.dock-item { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 30%; color: rgba(28, 20, 32, 0.7); transition: background 0.25s, color 0.25s; }
 .dock-item:hover, .dock-item.on { background: rgba(28, 20, 32, 0.06); color: #1C1420; }
-.dock-item svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dock-item svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .dock-item::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--hot); opacity: 0; transition: opacity 0.3s; }
 .dock-item.on::after { opacity: 1; }
 .dock-tip { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%) translateY(4px); padding: 0.3rem 0.55rem; border-radius: 7px; background: #fff; color: #1C1420; box-shadow: 0 4px 14px -4px rgba(28, 20, 32, 0.35), inset 0 0 0 1px rgba(28, 20, 32, 0.08); white-space: nowrap; font-size: 0.75rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.3s var(--spring); }
