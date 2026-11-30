@@ -1,0 +1,24 @@
+services:
+  # Producción: docker compose up --build  →  http://localhost:8080
+  web:
+    build:
+      context: .
+      target: prod
+    image: axolot-web:latest
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  # Desarrollo con recarga en caliente: docker compose --profile dev up dev  →  http://localhost:5173
+  dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=true
