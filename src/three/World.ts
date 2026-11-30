@@ -69,12 +69,12 @@ export class World {
     this.scene3.add(this.axo.group)
 
     // ── plancton / bokeh
-    const N = this.coarse ? 320 : 760
+    const N = this.coarse ? 180 : 380
     const pg = new THREE.BufferGeometry()
     const pos = new Float32Array(N * 3), seed = new Float32Array(N * 4)
     for (let i = 0; i < N; i++) {
       pos.set([(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8, -6 + Math.random() * 10], i * 3)
-      seed.set([0.6 + Math.random() * 2.4, 0.03 + Math.random() * 0.12, Math.random() * 6.28, 0.25 + Math.random() * 0.6], i * 4)
+      seed.set([0.5 + Math.random() * 1.8, 0.03 + Math.random() * 0.12, Math.random() * 6.28, 0.12 + Math.random() * 0.35], i * 4)
     }
     pg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     pg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4))

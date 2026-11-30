@@ -117,10 +117,10 @@ export function initExperience(world: World, reduced: boolean): Experience {
       }
       sec.querySelectorAll('[data-split="lines"]').forEach((el) => {
         const s = split(el, 'lines', 'lines')
-        gsap.from(s.lines, { yPercent: 110, rotate: 2, duration: 1.2, ease: EASE.silk, stagger: 0.09, scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' } })
+        gsap.from(s.lines, { yPercent: 110, duration: 1.2, ease: EASE.silk, stagger: 0.09, scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' } })
       })
       sec.querySelectorAll('[data-rise]').forEach((el) => {
-        gsap.from(el, { y: 140, rotate: -4, scale: 0.9, duration: 1.4, ease: EASE.float, scrollTrigger: { trigger: sec, start: 'top 60%', toggleActions: 'play none none reverse' } })
+        gsap.from(el, { y: 90, autoAlpha: 0, duration: 1.3, ease: EASE.silk, scrollTrigger: { trigger: sec, start: 'top 60%', toggleActions: 'play none none reverse' } })
       })
       return sec
     }
@@ -131,19 +131,18 @@ export function initExperience(world: World, reduced: boolean): Experience {
       const chars = gsap.utils.toArray<HTMLElement>('.hero-title .jl', sec)
       const intro = gsap.utils.toArray<HTMLElement>('[data-intro]', sec)
       const chrome = ['.menubar', '.dock']
-      gsap.set(chars, { yPercent: 120, scaleY: 1.4 })
-      gsap.set(intro, { scale: 0.6, autoAlpha: 0 })
+      gsap.set(chars, { yPercent: 115 })
+      gsap.set(intro, { y: 24, autoAlpha: 0 })
       gsap.set('.menubar', { yPercent: -120 })
       gsap.set('.dock', { yPercent: 160 })
       introTl = gsap.timeline({ paused: true })
         .to(scene, { reveal: 1, duration: 2.4, ease: EASE.float }, 0.2)
-        .to(chars, { yPercent: 0, scaleY: 1, duration: 1.1, ease: 'elastic.out(1, 0.55)', stagger: 0.03 }, 0.1)
-        .to(intro, { scale: 1, autoAlpha: 1, duration: 1, ease: 'elastic.out(1, 0.6)', stagger: 0.07 }, 0.5)
+        .to(chars, { yPercent: 0, duration: 1.2, ease: EASE.silk, stagger: 0.022 }, 0.1)
+        .to(intro, { y: 0, autoAlpha: 1, duration: 1.1, ease: EASE.silk, stagger: 0.07 }, 0.5)
         .to(chrome, { yPercent: 0, duration: 1, ease: EASE.silk, stagger: 0.1 }, 0.7)
       const out = { trigger: sec, start: 'top top', end: 'bottom top', scrub: true }
       gsap.to('.hero-copy', { yPercent: -35, ease: 'none', scrollTrigger: out })
-      gsap.to(sec.querySelectorAll('.desk-icon, .sticky'), { y: (k) => -120 - k * 60, rotate: (k) => (k % 2 ? 12 : -10), ease: 'none', scrollTrigger: out })
-    }
+          }
 
     // ───────── 02 CONÓCELO: carta holo + órbita + etiquetas ancladas ─────────
     {
@@ -168,8 +167,7 @@ export function initExperience(world: World, reduced: boolean): Experience {
           if (k === i) {
             gsap.to(vis[k], { v: 1, duration: 0.9, ease: EASE.silk, overwrite: true })
             gsap.fromTo(parts, { yPercent: 110 }, { yPercent: 0, duration: 0.9, ease: EASE.silk, stagger: 0.06, overwrite: true })
-            gsap.fromTo(sp.querySelector('.spot-card'), { rotate: -6, scale: 0.85 }, { rotate: k % 2 ? 2 : -2, scale: 1, duration: 1, ease: 'elastic.out(1, 0.5)' })
-          } else {
+                      } else {
             gsap.to(vis[k], { v: 0, duration: 0.4, ease: EASE.ink, overwrite: true })
             gsap.to(parts, { yPercent: -110, duration: 0.4, ease: EASE.ink, stagger: 0.03, overwrite: true })
           }
@@ -214,7 +212,7 @@ export function initExperience(world: World, reduced: boolean): Experience {
         },
         onLeaveBack: () => { scene.orbit = 0; setActive(-1) },
       })
-      gsap.from(sec.querySelector('.holo-wrap'), { x: -200, rotate: -20, autoAlpha: 0, duration: 1.4, ease: EASE.float, scrollTrigger: { trigger: sec, start: 'top 60%', toggleActions: 'play none none reverse' } })
+      gsap.from(sec.querySelector('.holo-wrap'), { y: 80, autoAlpha: 0, duration: 1.3, ease: EASE.silk, scrollTrigger: { trigger: sec, start: 'top 60%', toggleActions: 'play none none reverse' } })
     }
 
     // ───────── 03 MODO 8-BIT ─────────
@@ -271,8 +269,8 @@ export function initExperience(world: World, reduced: boolean): Experience {
       })
       panels.forEach((p) => {
         const name = split(p.querySelector('.flavor-name')!, 'lines,chars', 'lines')
-        gsap.from(name.chars, { yPercent: 120, scaleY: 1.6, duration: 1, ease: 'elastic.out(1, 0.55)', stagger: 0.05, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 70%', toggleActions: 'play none none reverse' } })
-        gsap.from(p.querySelector('.facts'), { y: 120, rotate: 8, autoAlpha: 0, duration: 1.1, ease: EASE.float, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 55%', toggleActions: 'play none none reverse' } })
+        gsap.from(name.chars, { yPercent: 110, duration: 1.1, ease: EASE.silk, stagger: 0.04, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 70%', toggleActions: 'play none none reverse' } })
+        gsap.from(p.querySelector('.facts'), { y: 60, autoAlpha: 0, duration: 1.1, ease: EASE.silk, scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 55%', toggleActions: 'play none none reverse' } })
         gsap.from(p.querySelector('.flavor-sticker'), { scale: 0, rotate: -90, duration: 1, ease: 'elastic.out(1, 0.5)', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 50%', toggleActions: 'play none none reverse' } })
       })
     }
@@ -281,11 +279,11 @@ export function initExperience(world: World, reduced: boolean): Experience {
     {
       const sec = chapter('dia')
       const notes = gsap.utils.toArray<HTMLElement>('.note', sec)
-      gsap.set(notes, { yPercent: 160, autoAlpha: 0, rotate: 4 })
+      gsap.set(notes, { yPercent: 140, autoAlpha: 0 })
       const tl = gsap.timeline({ scrollTrigger: pin(sec, '+=300%') })
       notes.forEach((n, i) => {
         const t = i * 1
-        tl.to(n, { yPercent: 0, autoAlpha: 1, rotate: i % 2 ? 1.5 : -1.5, duration: 0.6, ease: 'back.out(1.6)' }, t)
+        tl.to(n, { yPercent: 0, autoAlpha: 1, rotate: 0, duration: 0.6, ease: EASE.silk }, t)
         notes.slice(0, i).forEach((o, k) => {
           const depth = i - k
           tl.to(o, { y: -depth * 22, scale: 1 - depth * 0.06, filter: `saturate(${1 - depth * 0.15})`, duration: 0.6, ease: EASE.silk }, t)
@@ -314,9 +312,9 @@ export function initExperience(world: World, reduced: boolean): Experience {
       }
       gsap.ticker.add(vel)
       cleanups.push(() => gsap.ticker.remove(vel))
-      gsap.from(sec.querySelector('.adopt-box'), { y: 160, scale: 0.8, rotate: -6, duration: 1.4, ease: EASE.float, scrollTrigger: { trigger: sec, start: 'top 50%', toggleActions: 'play none none reverse' } })
+      gsap.from(sec.querySelector('.adopt-box'), { y: 100, autoAlpha: 0, duration: 1.3, ease: EASE.silk, scrollTrigger: { trigger: sec, start: 'top 50%', toggleActions: 'play none none reverse' } })
       const word = split(sec.querySelector('.foot-word')!, 'chars', 'lines')
-      gsap.from(word.chars, { yPercent: 110, scaleY: 1.5, duration: 1.2, ease: 'elastic.out(1, 0.5)', stagger: 0.05, scrollTrigger: { trigger: '.foot', start: 'top 85%', toggleActions: 'play none none reverse' } })
+      gsap.from(word.chars, { yPercent: 110, duration: 1.3, ease: EASE.silk, stagger: 0.05, scrollTrigger: { trigger: '.foot', start: 'top 85%', toggleActions: 'play none none reverse' } })
     }
   })
 

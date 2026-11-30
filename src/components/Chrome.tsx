@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import PixelSprite from './PixelSprite'
 import { EASE } from '../lib/eases'
@@ -39,28 +39,24 @@ export function goTo(id: string, x: number, y: number) {
   })
 }
 
+/** Navegación superior: cápsula flotante con logotipo, capítulos clave y descarga. */
 export function MenuBar() {
-  const [time, setTime] = useState('')
-  useEffect(() => {
-    const tick = () => setTime(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }))
-    tick()
-    const id = setInterval(tick, 15000)
-    return () => clearInterval(id)
-  }, [])
+  const links = CHAPTERS.filter((c) => ['conocelo', 'juega', 'sabores', 'ajustes'].includes(c.id))
+  const go = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); goTo(id, e.clientX, e.clientY) }
   return (
     <header className="menubar">
-      <a className="mb-brand" href="#inicio" onClick={(e) => { e.preventDefault(); goTo('inicio', e.clientX, e.clientY) }} data-cursor="link">
+      <a className="mb-brand" href="#inicio" onClick={go('inicio')} data-cursor="link">
         <PixelSprite className="mb-sprite" fps={6} />
-        <b>Axolot OS</b>
+        <b>axolot</b>
       </a>
-      <nav className="mb-menus" aria-hidden="true">
-        <span>Archivo</span><span>Mimos</span><span>Ver</span><span>Ayuda</span>
+      <nav className="mb-menus" aria-label="Secciones">
+        {links.map((l) => <a key={l.id} href={`#${l.id}`} onClick={go(l.id)} data-cursor="link">{l.label}</a>)}
       </nav>
-      <div className="mb-right pixel">
-        <span className="mb-chapter"><span data-chapter-label>Escritorio</span></span>
-        <span className="mb-battery" title="Progreso"><i><b data-progress /></i><span data-progress-num>0%</span></span>
-        <span className="mb-clock">{time}</span>
+      <div className="mb-right">
+        <span className="mb-chapter" aria-live="polite"><span data-chapter-label>Escritorio</span></span>
+        <a className="mb-cta" href="#adopta" onClick={go('adopta')} data-cursor="link">Descargar</a>
       </div>
+      <span className="mb-progress" aria-hidden="true"><b data-progress /></span>
     </header>
   )
 }

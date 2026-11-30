@@ -44,8 +44,7 @@ function Hero() {
       onPress: () => { document.documentElement.classList.add('dragging') },
       onRelease: () => { document.documentElement.classList.remove('dragging') },
     })
-    const icons = Draggable.create(sec.current!.querySelectorAll('.desk-icon, .sticky'), { bounds: sec.current, zIndexBoost: false })
-    return () => { d.forEach((x) => x.kill()); icons.forEach((x) => x.kill()); scene.followEl = null }
+    return () => { d.forEach((x) => x.kill()); scene.followEl = null }
   }, [])
   const nope = () => {
     setWhine(true)
@@ -55,24 +54,25 @@ function Hero() {
   return (
     <section id="inicio" ref={sec} className="hero" data-chapter data-bg="pink">
       <div className="hero-copy">
-        <p className="pill pixel" data-intro><i />Mascota de escritorio · gratis</p>
+        <p className="pill" data-intro><i />Nuevo · versión 1.0 gratuita</p>
         <h1 className="hero-title">
           <span className="ht-line" data-hero-line><Jelly text="Un ajolote" /></span>
-          <span className="ht-line ht-pink" data-hero-line><Jelly text="vive en tu" /></span>
-          <span className="ht-line" data-hero-line><Jelly text="escritorio" /></span>
+          <span className="ht-line" data-hero-line><Jelly text="que vive en tu" /></span>
+          <span className="ht-line ht-pink" data-hero-line><Jelly text="escritorio" /></span>
         </h1>
         <p className="hero-lede" data-intro>Axo nada por tu pantalla, come a sus horas, se echa la siesta cuando paras y te mira cuando pasas. Pixel art por fuera, puro mimo por dentro.</p>
         <div className="hero-ctas" data-intro>
-          <a href="#adopta" className="btn btn-jelly" data-cursor="link" data-goto="adopta">Adoptar a Axo</a>
-          <a href="#conocelo" className="btn btn-ghost" data-cursor="link" data-goto="conocelo">Conócelo ↓</a>
+          <a href="#adopta" className="btn btn-jelly" data-cursor="link" data-goto="adopta">Descargar gratis</a>
+          <a href="#conocelo" className="btn btn-ghost" data-cursor="link" data-goto="conocelo">Conócelo</a>
         </div>
+        <p className="hero-avail" data-intro><span>macOS</span><span>Windows</span><span>Linux</span><span>Sin anuncios</span></p>
       </div>
 
       <div ref={win} className="win hero-win" data-intro>
         <div className="win-bar" data-cursor="drag">
           <span className="win-dots"><button aria-label="Cerrar" onClick={nope} /><i /><i /></span>
           <span className="pixel">axo.exe</span>
-          <span className="pixel win-hint">arrástrame</span>
+          <span className="win-hint">arrástrame</span>
         </div>
         <div className="win-body">
           {whine && <p className="win-whine pixel">¡no me cierres! ;(</p>}
@@ -88,13 +88,6 @@ function Hero() {
         </div>
       </div>
 
-      <div className="desk-icon di-1" data-cursor="drag" data-intro><span className="di-img di-food" /><span className="pixel">comida.exe</span></div>
-      <div className="desk-icon di-2" data-cursor="drag" data-intro><span className="di-img di-heart" /><span className="pixel">mimos.app</span></div>
-      <div className="desk-icon di-3" data-cursor="drag" data-intro><span className="di-img di-zz" /><span className="pixel">siesta.zzz</span></div>
-      <div className="sticky" data-cursor="drag" data-intro>
-        <b>¡Hola! Soy Axo</b>
-        <span>Acerca el cursor y verás cómo te miro. Si me tocas, me pongo contento.</span>
-      </div>
     </section>
   )
 }
@@ -138,7 +131,7 @@ function Meet() {
   return (
     <section id="conocelo" className="meet" data-chapter data-bg="lilac">
       <div className="meet-head">
-        <p className="pill pixel"><i />02 · Conócelo</p>
+        <p className="pill"><i />02 · Conócelo</p>
         <h2 className="h2" data-split="lines">Pequeño, rosa<br />y <span className="hl">legendario</span></h2>
       </div>
       <HoloCard />
@@ -165,7 +158,7 @@ function Pixel() {
   return (
     <section id="pixel" className="pixelsec" data-chapter data-bg="butter">
       <div className="scanlines" data-scan aria-hidden="true" />
-      <p className="pill pixel"><i />03 · Modo 8-bit</p>
+      <p className="pill"><i />03 · Modo 8-bit</p>
       <h2 className="px-title pixel">
         <span className="px-a">Nace en 3D.</span>
         <span className="px-b">Vive en píxeles.</span>
@@ -187,7 +180,7 @@ function Play() {
   return (
     <section id="juega" className="play" data-chapter data-bg="mint">
       <div className="play-copy">
-        <p className="pill pixel"><i />04 · Juega</p>
+        <p className="pill"><i />04 · Juega</p>
         <h2 className="h2" data-split="lines">Cuídalo.<br /><span className="hl">Él te cuida</span> a ti.</h2>
         <p className="lede" data-split="lines">Esta es la app de verdad, en miniatura. Dale de comer, hazle mimos o apágale la luz: sus corazones cambian en tiempo real.</p>
         <ul className="play-keys pixel"><li><kbd>A</kbd> Comer</li><li><kbd>B</kbd> Mimo</li><li><kbd>C</kbd> Dormir</li></ul>
@@ -202,17 +195,16 @@ function Flavors() {
   return (
     <section id="sabores" className="flavors" data-chapter data-bg="pink" data-bg-out="mint">
       <div className="flavors-head">
-        <p className="pill pixel"><i />05 · Sabores</p>
+        <p className="pill"><i />05 · Sabores</p>
         <p className="pixel"><span data-skin-count>01</span>/04</p>
       </div>
       <div className="flavors-track" data-skins-track>
         {SKINS.map((s, i) => (
           <article key={s.id} className="flavor" style={{ ['--c' as string]: s.gill, ['--b' as string]: s.body }}>
-            <span className="flavor-stripes" aria-hidden="true" />
-            <p className="flavor-kicker pixel">{s.flavor}</p>
+                        <p className="flavor-kicker pixel">{s.flavor}</p>
             <h3 className="flavor-name">{s.name}</h3>
             <div className="facts">
-              <p className="facts-title">Información<br />nutricional</p>
+              <p className="facts-title">Ficha del sabor</p>
               <p className="facts-sub pixel">{s.latin} · ración: 1 ajolote</p>
               {s.facts.map(([k, v]) => (
                 <div key={k} className="facts-row"><span>{k}</span><b>{v}%</b></div>
@@ -241,7 +233,7 @@ function Day() {
   return (
     <section id="dia" className="day" data-chapter data-bg="cream">
       <div className="day-head">
-        <p className="pill pixel"><i />06 · Su día</p>
+        <p className="pill"><i />06 · Su día</p>
         <h2 className="h2" data-split="lines">Un día<br />con <span className="hl">Axo</span></h2>
         <p className="lede" data-split="lines">Sin spam: cinco avisos al día, como mucho. Todos adorables.</p>
       </div>
@@ -288,7 +280,7 @@ function Settings() {
   return (
     <section id="ajustes" className="settings" data-chapter data-bg="sky">
       <div className="settings-head">
-        <p className="pill pixel"><i />07 · Ajustes</p>
+        <p className="pill"><i />07 · Ajustes</p>
         <h2 className="h2" data-split="lines">Tú mandas.<br /><span className="hl">Pruébalo.</span></h2>
         <p className="lede" data-split="lines">Estos interruptores funcionan de verdad: el ajolote de esta página te hace caso.</p>
       </div>
@@ -329,10 +321,10 @@ function Adopt() {
     gsap.fromTo(host, { scaleX: 1.15, scaleY: 0.85 }, { scaleX: 1, scaleY: 1, duration: 1, ease: 'elastic.out(1.3, 0.3)' })
   }
   return (
-    <section id="adopta" className="adopt" data-chapter data-bg="bubble">
+    <section id="adopta" className="adopt" data-chapter data-bg="cream">
       <div className="marquee" aria-hidden="true">
         <div className="marquee-track" data-marquee>
-          {Array.from({ length: 4 }).map((_, i) => <span key={i}>¡Adóptalo! <i>✿</i> gratis <i>✿</i> sin anuncios <i>✿</i> </span>)}
+          {Array.from({ length: 4 }).map((_, i) => <span key={i}>Adopta a Axo <i>✦</i> <em>gratis</em> <i>✦</i> para siempre <i>✦</i> </span>)}
         </div>
       </div>
       <div className="adopt-box">
@@ -342,12 +334,12 @@ function Adopt() {
             <button key={o} role="radio" aria-checked={os === o} onClick={() => setOs(o)} className="chip" data-cursor="link">{o}</button>
           ))}
         </div>
-        <a href="#adopta" className="btn btn-mega" onClick={burst} data-cursor="link">Adoptar a Axo<small className="pixel">para {os} · v1.0 · gratis</small></a>
-        <p className="adopt-small pixel">Sin cuentas · sin anuncios · sin rastreo</p>
+        <a href="#adopta" className="btn btn-mega" onClick={burst} data-cursor="link">Descargar Axolot<small>para {os} · v1.0 · gratis</small></a>
+        <p className="adopt-small">Sin cuentas · sin anuncios · sin rastreo</p>
       </div>
       <footer className="foot">
         <p className="foot-word" aria-hidden="true">axolot</p>
-        <div className="foot-row pixel">
+        <div className="foot-row">
           <span>Hecho con píxeles, burbujas y mucho cariño</span>
           <span>© 2026 Axolot OS</span>
         </div>

@@ -72,20 +72,14 @@ void main(){
   float rim = smoothstep(0.82, 0.97, f) * (1.0 - inside);
   vec3 a = candy(uColA, pw, 0.0), b = candy(uColB, pw, 3.0);
   vec3 col = mix(a, b, inside);
-  col = mix(col, mix(uColB, vec3(1.0), 0.65), rim * 0.8);   // borde brillante de la burbuja
-
-  // lunares de fondo (patrón propio de la marca) que suben con el scroll
-  vec2 g = pw * 7.0 + vec2(0.0, uScroll * 2.2);
-  vec2 gc = fract(g) - 0.5;
-  float dotm = smoothstep(0.09, 0.06, length(gc)) * (0.5 + 0.5 * step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)));
-  col = mix(col, mix(col, vec3(1.0), 0.6), dotm * 0.35);
+  col = mix(col, mix(uColB, vec3(1.0), 0.5), rim * 0.45);   // borde brillante de la burbuja
 
   // destellos de cuatro puntas
   vec2 sg = pw * 2.2 + vec2(0.0, uScroll * 0.8);
   vec2 cell = floor(sg); vec2 sp = fract(sg) - 0.5 - (vec2(hash21(cell), hash21(cell + 4.0)) - 0.5) * 0.6;
-  float tw = pow(0.5 + 0.5 * sin(uTime * 2.0 + hash21(cell) * 30.0), 4.0) * step(0.82, hash21(cell + 9.0));
+  float tw = pow(0.5 + 0.5 * sin(uTime * 2.0 + hash21(cell) * 30.0), 4.0) * step(0.94, hash21(cell + 9.0));
   float star = max(0.0, 1.0 - abs(sp.x) * 40.0 - abs(sp.y) * 4.0) + max(0.0, 1.0 - abs(sp.y) * 40.0 - abs(sp.x) * 4.0);
-  col = mix(col, vec3(1.0), clamp(star, 0.0, 1.0) * tw * 0.9);
+  col = mix(col, vec3(1.0), clamp(star, 0.0, 1.0) * tw * 0.55);
 
   // modo noche: el mismo mundo a la luz de la luna
   vec3 night = col * vec3(0.22, 0.18, 0.36) + vec3(0.09, 0.06, 0.17);
