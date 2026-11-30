@@ -1,74 +1,93 @@
 import * as THREE from 'three'
 
-/**
- * Branquias externas: 3 tallos por lado, cada uno con ~40 filamentos (fimbrias)
- * en dos hileras, como una pluma. Geometría en espacio del modelo.
- */
+type Point = [number, number, number]
 
-// tallos tipo tentáculo: salen de detrás de la cabeza y se curvan hacia atrás
-const STALKS: [number, number, number][][] = [
-  [[0.43, 0.27, 0.21], [0.39, 0.42, 0.28], [0.28, 0.58, 0.32], [0.12, 0.7, 0.3], [0.0, 0.74, 0.26]],
-  [[0.41, 0.13, 0.31], [0.32, 0.19, 0.49], [0.19, 0.24, 0.62], [0.03, 0.25, 0.7], [-0.08, 0.22, 0.72]],
-  [[0.44, -0.03, 0.33], [0.36, -0.07, 0.49], [0.24, -0.13, 0.6], [0.1, -0.21, 0.66], [0.0, -0.27, 0.66]],
+/** Tres pares de tallos, abiertos en abanico detrás de la cara. */
+const STALKS: Point[][] = [
+  [[0.33, 0.19, 0.27], [0.26, 0.35, 0.35], [0.16, 0.53, 0.41], [-0.035, 0.66, 0.47], [-0.18, 0.71, 0.57]],
+  [[0.35, 0.10, 0.36], [0.32, 0.16, 0.51], [0.25, 0.23, 0.65], [0.18, 0.31, 0.78], [0.13, 0.34, 0.89]],
+  [[0.39, -0.047, 0.36], [0.36, -0.091, 0.49], [0.35, -0.095, 0.64], [0.38, -0.047, 0.80], [0.38, -0.069, 0.91]],
 ]
 
 interface Buf { pos: number[]; nor: number[]; gill: number[]; idx: number[] }
 
-function tube(buf: Buf, curve: THREE.Curve<THREE.Vector3>, segs: number, radial: number, r0: number, r1: number, gill: (t: number) => [number, number, number, number]) {
+function tube(
+  buf: Buf, curve: THREE.Curve<THREE.Vector3>, segs: number, radial: number,
+  radius: (t: number) => number, gill: (t: number) => [number, number, number, number],
+) {
   const frames = curve.computeFrenetFrames(segs, false)
   const base = buf.pos.length / 3
   const p = new THREE.Vector3()
-  for (let s = 0; s <= segs; s++) {
+  const normal = new THREE.Vector3()
+  const length = curve.getLength()
+  for (let s = 0; s < segs; s++) {
     const t = s / segs
     curve.getPointAt(t, p)
-    const N = frames.normals[s], B = frames.binormals[s]
-    // punta redondeada: el radio cae suave al final
-    const r = (r0 + (r1 - r0) * t) * (s === segs ? 0.35 : 1)
+    const N = frames.normals[s], B = frames.binormals[s], T = frames.tangents[s]
+    const r = radius(t)
+    const dr = (radius(Math.min(1, t + 0.01)) - radius(Math.max(0, t - 0.01))) / (length * (s === 0 ? 0.01 : 0.02))
     const g = gill(t)
-    for (let k = 0; k <= radial; k++) {
-      const a = (k / radial) * Math.PI * 2
-      const cx = Math.cos(a), sx = Math.sin(a)
-      const nx = N.x * cx + B.x * sx, ny = N.y * cx + B.y * sx, nz = N.z * cx + B.z * sx
-      buf.pos.push(p.x + nx * r, p.y + ny * r, p.z + nz * r)
-      buf.nor.push(nx, ny, nz)
+    for (let k = 0; k < radial; k++) {
+      const a = k / radial * Math.PI * 2
+      normal.copy(N).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a))
+      buf.pos.push(p.x + normal.x * r, p.y + normal.y * r, p.z + normal.z * r)
+      normal.addScaledVector(T, -dr).normalize()
+      buf.nor.push(normal.x, normal.y, normal.z)
       buf.gill.push(...g)
     }
   }
+  const tipIndex = buf.pos.length / 3
+  buf.pos.push(...curve.getPointAt(1, p).toArray())
+  buf.nor.push(...frames.tangents[segs].toArray())
+  buf.gill.push(...gill(1))
   for (let s = 0; s < segs; s++) for (let k = 0; k < radial; k++) {
-    const a = base + s * (radial + 1) + k
-    const b = a + radial + 1
-    buf.idx.push(a, b, a + 1, b, b + 1, a + 1)
+    const start = base + s * radial
+    const a = start + k, b = start + (k + 1) % radial
+    if (s === segs - 1) buf.idx.push(a, b, tipIndex)
+    else buf.idx.push(a, b, a + radial, b, b + radial, a + radial)
   }
+}
+
+function stalkRadius(t: number) {
+  return (0.075 + 0.012 * Math.sin(Math.PI * t) - 0.059 * t) * Math.sqrt(1 - t ** 12)
 }
 
 export function buildGills(): THREE.BufferGeometry {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
   const buf: Buf = { pos: [], nor: [], gill: [], idx: [] }
-  const tan = new THREE.Vector3(), P = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3()
-
+  const tangent = new THREE.Vector3(), point = new THREE.Vector3()
+  const across = new THREE.Vector3(), back = new THREE.Vector3(), direction = new THREE.Vector3()
+  const rows = [
+    { count: 24, edge: 1, depth: 0.16, length: 1 },
+    { count: 22, edge: -1, depth: -0.12, length: 0.76 },
+    { count: 17, edge: 0.59, depth: -0.76, length: 0.84 },
+    { count: 11, edge: -0.32, depth: -0.83, length: 0.65 },
+  ]
   for (const side of [1, -1]) {
-    STALKS.forEach((pts, gi) => {
+    STALKS.forEach((points, gi) => {
       const phase = gi * 1.9 + (side > 0 ? 0 : 0.7)
-      const stalk = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z * side)), false, 'centripetal')
-      tube(buf, stalk, 36, 12, 0.07, 0.026, (t) => [t, phase, side, 0])
+      const stalk = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z * side)))
+      tube(buf, stalk, 36, 14, stalkRadius, (t) => [t, phase, side, 0])
 
-      const lat = new THREE.Vector3(0, 0, side)
-      const n = 24
-      for (let i = 0; i < n; i++) {
-        const t = 0.3 + (i / (n - 1)) * 0.7
-        stalk.getPointAt(t, P)
-        stalk.getTangentAt(t, tan)
-        W.crossVectors(tan, lat).normalize()
-        for (const s of [1, -1]) {
-          const len = (0.075 * (1 - 0.35 * t) + 0.03) * (0.88 + rnd() * 0.24)
-          const fph = phase + rnd() * 2.4
-          D.copy(W).multiplyScalar(s).addScaledVector(tan, 0.45 + rnd() * 0.2).addScaledVector(lat, 0.1 + rnd() * 0.18).normalize()
-          const a = P.clone()
-          const b = P.clone().addScaledVector(D, len * 0.55)
-          const c = P.clone().addScaledVector(D, len).addScaledVector(tan, len * (0.3 + rnd() * 0.15)).addScaledVector(W, s * len * 0.12)
-          const f = new THREE.QuadraticBezierCurve3(a, b, c)
-          tube(buf, f, 5, 8, 0.026 * (1 - 0.2 * t), 0.015, (u) => [t + u * 0.06, fph, side, 0.4 + u * 0.6])
+      const plane = new THREE.Vector3(0.92, 0.12 - 0.24 * gi, (0.33 - 0.10 * gi) * side)
+      for (const row of rows) {
+        for (let i = 0; i < row.count; i++) {
+          const t = 0.29 + ((i + rnd() * 0.65) / row.count) * 0.70
+          stalk.getPointAt(t, point)
+          stalk.getTangentAt(t, tangent)
+          across.crossVectors(tangent, plane).normalize().multiplyScalar(-side)
+          back.crossVectors(across, tangent).normalize().multiplyScalar(-side)
+          const len = (0.049 + 0.100 * Math.sin(Math.PI * t) ** 0.7) * row.length * (0.78 + rnd() * 0.41)
+          const r = stalkRadius(t)
+          const a = point.clone().addScaledVector(across, r * row.edge * 0.73).addScaledVector(back, r * row.depth)
+          direction.copy(across).multiplyScalar(row.edge).addScaledVector(back, (row.depth + rnd() * 0.40 - 0.20) * 0.60).addScaledVector(tangent, 0.15).normalize()
+          const b = a.clone().addScaledVector(direction, len * 0.55)
+          const c = a.clone().addScaledVector(direction, len * 0.68).addScaledVector(tangent, len * (0.43 + rnd() * 0.35))
+          const strand = new THREE.QuadraticBezierCurve3(a, b, c)
+          const fullness = (0.012 + rnd() * 0.006) * (1 - 0.24 * t)
+          // Cada filamento comparte la fase del tallo en el punto de unión.
+          tube(buf, strand, 8, 7, (u) => fullness * (1 - u * 0.53) * Math.sqrt(1 - u ** 8), (u) => [t, phase, side, 0.20 + u * 0.80])
         }
       }
     })
@@ -80,9 +99,10 @@ export function buildGills(): THREE.BufferGeometry {
   g.setAttribute('aGill', new THREE.Float32BufferAttribute(buf.gill, 4))
   g.setIndex(buf.idx)
   const n = g.attributes.position.count
-  g.setAttribute('aAnim', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4))
-  g.setAttribute('aPivot', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3))
+  const anim = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) anim[i * 4] = 1
+  g.setAttribute('aAnim', new THREE.BufferAttribute(anim, 4))
   return g
 }
 
-export const GILL_TIP = new THREE.Vector3(0.05, 0.73, 0.28)
+export const GILL_TIP = new THREE.Vector3(...STALKS[0][4])

@@ -14,8 +14,8 @@ const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.6, rx: 0.08, r
 
 /** Encuadre del ajolote en cada capítulo (escritorio 16:9; World lo adapta a vertical). */
 const POSES: Record<string, Pose> = {
-  inicio: P({ s: 0.7, energy: 0.3 }),
-  conocelo: P({ x: 0.5, y: -0.14, s: 0.98, el: 0.16, dist: 6.6, energy: 0.2 }),
+  inicio: P({ s: 0.7, ry: -1.02, el: 0.18, energy: 0.22 }),
+  conocelo: P({ x: 0.05, y: -0.14, s: 0.95, el: 0.16, dist: 6.6, energy: 0.2 }),
   pixel: P({ x: 1.15, y: -0.22, s: 1.0, energy: 0.4 }),
   juega: P({ x: -1.4, y: -0.6, s: 0.55, energy: 0.5 }),
   sabores: P({ x: 1.2, y: -0.12, s: 1.05, energy: 0.35 }),

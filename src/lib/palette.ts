@@ -44,7 +44,7 @@ export const SKINS: Skin[] = [
   {
     id: 'leucistic', name: 'Rosa', flavor: 'sabor fresa', latin: 'Leucístico', bg: 'pink',
     note: 'El clásico. Piel de batido, branquias de chicle y unos ojos que lo ven todo.',
-    body: '#F9BCC9', belly: '#FFE7DF', gill: '#EE5D84', spots: 0.9,
+    body: '#F8A9C2', belly: '#FFDFC9', gill: '#EA4E81', spots: 0.9,
     facts: [['Ternura', 100], ['Mimos', 92], ['Siestas', 70]],
   },
   {

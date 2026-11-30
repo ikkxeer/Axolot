@@ -1,26 +1,22 @@
 /**
- * Campo de distancia con signo (SDF) del ajolote. Unidades: el animal mide ~2.7.
- * Eje +X = hacia el hocico, +Y = arriba, ±Z = costados. Todo en escalares para que
- * el mallado en el worker sea rápido (sin objetos temporales).
+ * Campo de distancia del ajolote. +X apunta al hocico, +Y hacia arriba
+ * y ±Z hacia los costados. El cuerpo se malla en un Web Worker.
  */
+const { sqrt, max, min, sin, cos } = Math
+const clamp = (v: number, a: number, b: number) => max(a, min(b, v))
 
-const sqrt = Math.sqrt
-const max = Math.max
-const min = Math.min
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
-
-export function smin(a: number, b: number, k: number) {
+function smin(a: number, b: number, k: number) {
   const h = max(k - Math.abs(a - b), 0) / k
   return min(a, b) - h * h * k * 0.25
 }
-export const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
+const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
 
 function ell(px: number, py: number, pz: number, rx: number, ry: number, rz: number) {
   const ax = px / rx, ay = py / ry, az = pz / rz
   const k0 = sqrt(ax * ax + ay * ay + az * az)
-  const bx = px / (rx * rx), by = py / (ry * ry), bz = pz / (rz * rz)
+  const bx = ax / rx, by = ay / ry, bz = az / rz
   const k1 = sqrt(bx * bx + by * by + bz * bz)
-  return (k0 * (k0 - 1)) / max(k1, 1e-6)
+  return k1 > 1e-6 ? k0 * (k0 - 1) / k1 : -min(rx, ry, rz)
 }
 
 function cone(px: number, py: number, pz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r1: number, r2: number) {
@@ -31,30 +27,60 @@ function cone(px: number, py: number, pz: number, ax: number, ay: number, az: nu
   return sqrt(dx * dx + dy * dy + dz * dz) - (r1 + (r2 - r1) * h)
 }
 
-const sph = (px: number, py: number, pz: number, r: number) => sqrt(px * px + py * py + pz * pz) - r
+export const HEAD = { x: 0.60, y: 0.073, rx: 0.425, ry: 0.335, rz: 0.495 }
+export const BODY_CENTER_X = 0.41
+export const FRONT = { s: [0.29, -0.12, 0.18], e: [0.33, -0.23, 0.34], w: [0.425, -0.377, 0.45], palm: [0.445, -0.385, 0.47] }
+export const REAR = { s: [-0.39, -0.085, 0.146], e: [-0.53, -0.185, 0.335], w: [-0.48, -0.365, 0.424], palm: [-0.46, -0.374, 0.44] }
 
-// ───── patas regordetas: hombro/codo/muñeca y cadera/rodilla/tobillo (lado +Z) ─────
-export const FRONT = { s: [0.25, -0.12, 0.18], e: [0.33, -0.25, 0.33], w: [0.41, -0.355, 0.4] }
-export const REAR = { s: [-0.36, -0.1, 0.18], e: [-0.45, -0.23, 0.34], w: [-0.41, -0.345, 0.44] }
+function toeTips(palm: number[], angle: number, scale: number) {
+  return [[-0.86, 0.097], [-0.34, 0.133], [0.21, 0.131], [0.82, 0.103]].map(([a, len]) => [
+    palm[0] + cos(a + angle) * len * scale,
+    palm[1] - 0.03,
+    palm[2] + sin(a + angle) * len * scale,
+  ])
+}
+const FRONT_TOES = toeTips(FRONT.palm, 0.52, 1)
+const REAR_TOES = toeTips(REAR.palm, 0.40, 0.87)
 
-// dedos: ángulo en el plano XZ (0 = hacia delante) y longitud
-const FRONT_TOES = [[-0.55, 0.085], [0.0, 0.098], [0.52, 0.095], [1.05, 0.08]]
-const REAR_TOES = [[-1.0, 0.08], [-0.45, 0.095], [0.1, 0.1], [0.65, 0.085]]
-
-function limb(x: number, y: number, z: number, L: typeof FRONT, toes: number[][], r0: number) {
-  const [sx, sy, sz] = L.s, [ex, ey, ez] = L.e, [wx, wy, wz] = L.w
-  let d = cone(x, y, z, sx, sy, sz, ex, ey, ez, r0, r0 * 0.82)
-  d = smin(d, cone(x, y, z, ex, ey, ez, wx, wy, wz, r0 * 0.82, r0 * 0.68), 0.04)
-  d = smin(d, ell(x - wx - 0.02, y - wy + 0.005, z - wz - 0.012, 0.072, 0.03, 0.07), 0.035)
-  let t = 1e9
-  for (let i = 0; i < toes.length; i++) {
-    const a = toes[i][0] + 0.3, len = toes[i][1]
-    const tx = wx + 0.02 + Math.cos(a) * len, tz = wz + 0.012 + Math.sin(a) * len
-    // dedos gorditos con la yema redonda
-    t = min(t, cone(x, y, z, wx + 0.02, wy - 0.004, wz + 0.012, tx, wy - 0.014, tz, 0.027, 0.024))
-    t = min(t, sph(x - tx, y - wy + 0.014, z - tz, 0.029))
+function limb(x: number, y: number, z: number, L: typeof FRONT, toes: number[][], r: number) {
+  const [sx, sy, sz] = L.s, [ex, ey, ez] = L.e, [wx, wy, wz] = L.w, [px, py, pz] = L.palm
+  let d = cone(x, y, z, sx, sy, sz, ex, ey, ez, r, r * 0.76)
+  d = smin(d, cone(x, y, z, ex, ey, ez, wx, wy, wz, r * 0.76, r * 0.56), 0.056)
+  d = smin(d, ell(x - px, y - py, z - pz, 0.068, 0.042, 0.066), 0.031)
+  for (const [tx, ty, tz] of toes) {
+    const dx = tx - px, dz = tz - pz
+    const toe = cone(x, y, z, px + dx * 0.22, py, pz + dz * 0.22, tx, ty, tz, 0.032, 0.023)
+    d = smin(d, toe, 0.017)
   }
-  return smin(d, t, 0.025)
+  return d
+}
+
+// La membrana y el núcleo de la cola comparten la misma línea central.
+const TAIL_ROOT = -0.29
+const TAIL_TIP = -1.72
+export const FIN_TIP_X = -1.87
+export function tailT(x: number) {
+  return clamp((TAIL_ROOT - x) / (TAIL_ROOT - TAIL_TIP), 0, 1)
+}
+export const tailY = (t: number) => 0.004 + t * (-0.12 + 0.32 * t)
+export const tailZ = (t: number) => t * t * (0.19 - 0.055 * t)
+const tailHeight = (t: number) => 0.011 + 0.185 * (1 - t) ** 1.10
+
+function tailDistance(x: number, y: number, z: number) {
+  const t = tailT(x)
+  const dy = y - tailY(t), dz = (z - tailZ(t)) * (1.17 + 0.75 * t)
+  const dx = max(x - TAIL_ROOT, TAIL_TIP - x, 0)
+  return (sqrt(dx * dx + dy * dy + dz * dz) - tailHeight(t)) * 0.8
+}
+
+/** Cavidad de la sonrisa con una pequeña ondulación del labio superior. */
+function mouthShape(x: number, y: number, z: number) {
+  if (x < 0.76 || Math.abs(z) > 0.29) return 1
+  const w = z / 0.198
+  const arc = w * w
+  const cut = ell(x - 1.038 + 0.034 * arc, y + 0.123 - 0.034 * arc, z, 0.170, 0.093, 0.205)
+  const upperLip = -0.064 + 0.022 * arc + 0.008 * cos(w * Math.PI * 2)
+  return smax(cut, y - upperLip, 0.013)
 }
 
 export interface Parts {
@@ -62,56 +88,30 @@ export interface Parts {
   core: number
   legs: number
   front: number
-  groove: number // distancia a la superficie de la boca abierta (0 = interior de la boca)
 }
 
-/** Boca abierta en forma de D: elipsoide recortado por la curva del labio superior. */
-export function mouthShape(x: number, y: number, z: number) {
-  // sonrisa: el fondo y el labio superior suben hacia las comisuras
-  const m = ell(x - 0.99, y + 0.09 - 1.1 * z * z, z, 0.13, 0.062, 0.175)
-  const lip = y - (-0.05 + 1.25 * z * z)
-  return smax(m, lip, 0.012)
-}
-
-/** Ajolote estilizado: cabeza grande y redonda, cuerpo rechoncho, cola corta. */
 export function parts(x: number, y: number, z: number, out: Parts): Parts {
+  const head = ell(x - HEAD.x, y - HEAD.y, z, HEAD.rx, HEAD.ry, HEAD.rz)
+  const jaw = ell(x - 0.654, y + 0.055, z, 0.357, 0.235, 0.453)
+  const torso = ell(x + 0.065, y + 0.030, z, 0.555, 0.257, 0.300)
+  let core = smin(torso, smin(head, jaw, 0.088), 0.158)
+  if (x < -0.03) core = smin(core, tailDistance(x, y, z), 0.17)
+
   const az = Math.abs(z)
-
-  // cabeza grande y redonda + mofletes/barbilla
-  const head = ell(x - 0.6, y - 0.05, z, 0.4, 0.31, 0.465)
-  const jaw = ell(x - 0.66, y + 0.085, z, 0.34, 0.2, 0.42)
-  const h = smin(head, jaw, 0.1)
-
-  // tronco rechoncho con barriguita
-  let torso = ell(x, y + 0.02, z, 0.52, 0.22, 0.26)
-  torso = smin(torso, ell(x, y + 0.075, z, 0.44, 0.17, 0.25), 0.08)
-  let d = smin(torso, h, 0.18)
-
-  // cola
-  const tail = cone(x, y * 1.02, z * 1.45, -0.3, 0, 0, -1.56, 0.03, 0, 0.21, 0.022) / 1.45
-  d = smin(d, tail, 0.2)
-
-  const core = d
-
-  // patas
-  const front = limb(x, y, az, FRONT, FRONT_TOES, 0.085)
-  const rear = limb(x, y, az, REAR, REAR_TOES, 0.09)
+  // Fuera del contorno de la pata y su margen de unión, no puede modificar la superficie.
+  const front = y < 0.12 && x > 0.063 && x < 0.72 ? limb(x, y, az, FRONT, FRONT_TOES, 0.108) : 1
+  const rear = y < 0.14 && x > -0.75 && x < -0.18 ? limb(x, y, az, REAR, REAR_TOES, 0.099) : 1
   const legs = min(front, rear)
-  d = smin(d, legs, 0.07)
+  const body = smin(core, legs, 0.087)
 
-  // boca abierta
-  const mo = mouthShape(x, y, z)
-  d = smax(d, -mo, 0.01)
-
-  out.d = d
+  out.d = smax(body, -mouthShape(x, y, z), 0.006)
   out.core = core
   out.legs = legs
-  out.front = front - rear // <0 = pata delantera
-  out.groove = Math.abs(mo)
+  out.front = front - rear
   return out
 }
 
-const tmp: Parts = { d: 0, core: 0, legs: 0, front: 0, groove: 0 }
+const tmp: Parts = { d: 0, core: 0, legs: 0, front: 0 }
 export const sdf = (x: number, y: number, z: number) => parts(x, y, z, tmp).d
 
-export const BOUNDS = { min: [-1.66, -0.47, -0.62], max: [1.08, 0.44, 0.62] }
+export const BOUNDS = { min: [-1.78, -0.50, -0.66], max: [1.11, 0.46, 0.66] }

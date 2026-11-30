@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { lightAxolotl } from './axolotl/lighting'
 import { Axolotl, ANCHORS } from './axolotl/Axolotl'
 import { BG_FRAG, BUBBLE_FRAG, BUBBLE_VERT, FULL_VERT, PARTICLE_FRAG, PARTICLE_VERT, POST_FRAG } from './shaders'
 import { scene } from './state'
@@ -34,6 +34,7 @@ export class World {
   private skinB = new THREE.Color()
   private tmpV = new THREE.Vector3()
   private coarse: boolean
+  private environment: THREE.WebGLRenderTarget
   private destroyed = false
   readonly ready: Promise<void>
 
@@ -64,15 +65,7 @@ export class World {
     this.bgScene.add(bgMesh)
 
     // ── luz y entorno
-    const pm = new THREE.PMREMGenerator(this.renderer)
-    this.scene3.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture
-    pm.dispose()
-    this.scene3.add(new THREE.HemisphereLight('#fff6f0', '#b9a4e0', 0.9))
-    const key = new THREE.DirectionalLight('#fff3ea', 1.6)
-    key.position.set(-2, 4, 3)
-    const rim = new THREE.DirectionalLight('#bfe9ff', 1.6)
-    rim.position.set(2, 1.5, -3)
-    this.scene3.add(key, rim)
+    this.environment = lightAxolotl(this.scene3, this.renderer)
     this.scene3.add(this.axo.group)
 
     // ── plancton / bokeh
@@ -340,6 +333,7 @@ export class World {
     window.removeEventListener('resize', this.resize)
     window.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerdown', this.onDown)
+    this.environment.dispose()
     this.renderer.dispose()
   }
 }
