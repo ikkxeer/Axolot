@@ -14,6 +14,7 @@ interface Buf { pos: number[]; nor: number[]; gill: number[]; idx: number[] }
 function tube(
   buf: Buf, curve: THREE.Curve<THREE.Vector3>, segs: number, radial: number,
   radius: (t: number) => number, gill: (t: number) => [number, number, number, number],
+  breadth = 1,
 ) {
   const frames = curve.computeFrenetFrames(segs, false)
   const base = buf.pos.length / 3
@@ -29,9 +30,10 @@ function tube(
     const g = gill(t)
     for (let k = 0; k < radial; k++) {
       const a = k / radial * Math.PI * 2
-      normal.copy(N).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a))
+      const c = Math.cos(a), sn = Math.sin(a)
+      normal.copy(N).multiplyScalar(c * breadth).addScaledVector(B, sn)
       buf.pos.push(p.x + normal.x * r, p.y + normal.y * r, p.z + normal.z * r)
-      normal.addScaledVector(T, -dr).normalize()
+      normal.copy(N).multiplyScalar(c / breadth).addScaledVector(B, sn).addScaledVector(T, -dr).normalize()
       buf.nor.push(normal.x, normal.y, normal.z)
       buf.gill.push(...g)
     }
@@ -84,10 +86,12 @@ export function buildGills(): THREE.BufferGeometry {
           direction.copy(across).multiplyScalar(row.edge).addScaledVector(back, (row.depth + rnd() * 0.40 - 0.20) * 0.60).addScaledVector(tangent, 0.15).normalize()
           const b = a.clone().addScaledVector(direction, len * 0.55)
           const c = a.clone().addScaledVector(direction, len * 0.78).addScaledVector(tangent, len * (0.62 + rnd() * 0.33))
-          const strand = new THREE.QuadraticBezierCurve3(a, b, c)
+          // El extremo vuelve hacia el tallo como las barbas de una pluma.
+          const shoulder = c.clone().lerp(b, 0.32).addScaledVector(back, len * (0.08 + 0.07 * row.depth))
+          const strand = new THREE.CubicBezierCurve3(a, b, shoulder, c)
           const fullness = (0.011 + rnd() * 0.005) * (1 - 0.24 * t)
           // Cada filamento comparte la fase del tallo en el punto de unión.
-          tube(buf, strand, 8, 7, (u) => fullness * (0.96 + 0.26 * Math.sin(Math.PI * u) - 0.30 * u) * Math.sqrt(1 - u ** 7), (u) => [t, phase, side, 0.20 + u * 0.80])
+          tube(buf, strand, 8, 7, (u) => fullness * (0.96 + 0.26 * Math.sin(Math.PI * u) - 0.30 * u) * Math.sqrt(1 - u ** 7), (u) => [t, phase, side, 0.20 + u * 0.80], 1.32)
         }
       }
     })
