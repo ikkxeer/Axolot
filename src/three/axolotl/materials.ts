@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { HEAD } from './sdf'
 
 /** Uniforms compartidos por todas las piezas del ajolote (una sola fuente de verdad). */
 export function makeUniforms() {
@@ -18,10 +19,10 @@ export function makeUniforms() {
     uGulp: { value: 0 }, // bocanada
     uBlink: { value: 0 },
     uEyeLook: { value: new THREE.Vector2() },
-    uBody: { value: new THREE.Color('#F4A6BC') },
-    uBelly: { value: new THREE.Color('#FFE6EC') },
-    uGill: { value: new THREE.Color('#E0668C') },
-    uSpots: { value: 0.15 },
+    uBody: { value: new THREE.Color('#F8A9C2') },
+    uBelly: { value: new THREE.Color('#FFDFC9') },
+    uGill: { value: new THREE.Color('#EA4E81') },
+    uSpots: { value: 0.9 },
     uCaustic: { value: 0.5 },
   }
 }
@@ -33,7 +34,6 @@ uniform float uTime, uSwim, uSwimPhase, uPaddle, uTuck, uBend, uHeadYaw, uHeadPi
 uniform float uGillFlare, uBreath, uGulp, uBlink;
 uniform vec2 uEyeLook;
 attribute vec4 aAnim;   // peso cabeza, peso pata, fase, delantera
-attribute vec3 aPivot;  // hombro / cadera
 varying vec3 vModel;
 varying vec3 vRestN;
 varying vec3 vWorld;
@@ -50,7 +50,7 @@ vec3 axoSpine(vec3 p, inout vec3 n){
   p = piv + H * (p - piv); n = H * n;
 
   float x = p.x;
-  float body = smoothstep(0.55, -1.75, x);
+  float body = 1.0 - smoothstep(-1.87, 0.43, x);
   float k = 3.0;
   float ph = x * k - uSwimPhase;
   float amp = (0.012 + 0.165 * body * body) * uSwim;
@@ -65,6 +65,7 @@ vec3 axoSpine(vec3 p, inout vec3 n){
 `
 
 const LEGS = /* glsl */ `
+attribute vec3 aPivot; // hombro / cadera
 attribute vec4 aLeg2;   // codo + peso del antebrazo
 attribute vec4 aLeg3;   // muñeca + peso de los dedos
 vec3 axoLegs(vec3 p, inout vec3 n){
@@ -98,7 +99,7 @@ vec3 axoLegs(vec3 p, inout vec3 n){
 
 // ─────────────────────────── fragmento ───────────────────────────
 const FRAG_COMMON = /* glsl */ `
-uniform float uTime, uSpots, uCaustic;
+uniform float uTime, uSpots, uCaustic, uBlink;
 uniform vec3 uBody, uBelly, uGill;
 varying vec3 vModel;
 varying vec3 vRestN;
@@ -129,40 +130,78 @@ vec3 bumpN(vec3 N, vec3 pos, float h){
 }
 `
 
-/** Lunares (ruido celular 3D) y relieve muy suave de piel de arcilla. */
+// Centro angular, radios y giro de las manchas de la frente y las mejillas.
+const HEAD_MARKS = [
+  [0.04, 1.08, 0.22, 0.084, 0.04],
+  [0.49, 0.83, 0.21, 0.105, -0.24],
+  [0.85, 1.07, 0.14, 0.071, 0.24],
+  [0.89, 0.55, 0.13, 0.085, 0.49],
+  [0.29, 0.61, 0.076, 0.052, -0.26],
+  [1.08, 0.73, 0.075, 0.064, 0.08],
+  [1.15, 0.34, 0.092, 0.077, 0.36],
+  [1.27, 0.07, 0.105, 0.11, 0.25],
+  [1.02, -0.13, 0.06, 0.080, -0.15],
+  [1.13, -0.20, 0.055, 0.058, 0.25],
+  [1.28, -0.16, 0.071, 0.060, 0.07],
+  [0.91, -0.23, 0.043, 0.045, 0.10],
+]
+
 const SKIN = /* glsl */ `
-float dots(vec3 p){
-  vec3 c = floor(p);
-  float m = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
-    vec3 o = c + vec3(float(i), float(j), float(k));
-    if (h3(o + 5.0) < 0.42) continue;
-    vec3 q = o + vec3(h3(o), h3(o + 7.1), h3(o + 3.3));
-    float r = 0.16 + 0.24 * h3(o + 11.0);
-    m = max(m, smoothstep(r, r - 0.06, length(p - q)));
+float oval(vec2 p, vec2 radius, float turn){
+  float c = cos(turn), s = sin(turn);
+  float r = length((mat2(c, -s, s, c) * p) / radius);
+  return 1.0 - smoothstep(0.72, 1.03, r);
+}
+float headMarks(){
+  vec3 p = (vModel - vec3(${HEAD.x}, ${HEAD.y}, 0.0)) / vec3(${HEAD.rx}, ${HEAD.ry}, ${HEAD.rz});
+  float az = atan(abs(p.z), max(0.0001, p.x));
+  float el = atan(p.y, length(p.xz));
+  vec2 uv = vec2(az, el) + step(0.0, p.z) * vec2(0.026 * sin(az * 4.0), 0.027 * cos(az * 3.3));
+  float mark = 0.0;
+  ${HEAD_MARKS.map(([x, y, rx, ry, turn]) =>
+    `mark = max(mark, oval(uv - vec2(${x}, ${y}), vec2(${rx}, ${ry}), ${turn}));`).join('\n')}
+  float forehead = mark * smoothstep(${HEAD.x - 0.04}, ${HEAD.x + 0.09}, vModel.x);
+  vec2 top = vec2(vModel.x, abs(vModel.z));
+  float crown = oval(top - vec2(0.57, 0.014), vec2(0.047, 0.076), -0.04);
+  crown = max(crown, oval(top - vec2(0.51, 0.159), vec2(0.042, 0.062), 0.36));
+  crown = max(crown, oval(top - vec2(0.65, 0.18), vec2(0.025, 0.033), 0.52));
+  return max(forehead, crown * smoothstep(0.28, 0.36, vModel.y));
+}
+float backMarks(){
+  float x = vModel.x;
+  float az = atan(abs(vRestN.z), max(0.01, vRestN.y));
+  float width = mix(0.128, 0.20, smoothstep(-1.55, -0.32, x));
+  float mark = 0.0;
+  for (int row = 0; row < 3; row++){
+    float r = float(row);
+    float s = x * 5.3 + 0.5 * sin(x * 2.6) + r * 0.48;
+    vec2 cell = vec2(floor(s + 0.5), r);
+    float h = h3(vec3(cell, 2.7));
+    float angle = 0.14 + r * 0.40 + (h - 0.5) * 0.23;
+    vec2 p = vec2((s - cell.x) * 0.17, (az - angle) * 0.28);
+    vec2 size = vec2(width * (0.23 + h * 0.14), width * (0.15 + h * 0.08));
+    mark = max(mark, oval(p, size, -0.52 + 0.45 * h));
   }
-  return m;
+  return mark * (1.0 - smoothstep(0.18, 0.47, x))
+              * smoothstep(-1.7, -1.47, x) * smoothstep(-0.30, 0.08, vRestN.y);
 }
-float spotMask(){
-  float top = smoothstep(-0.35, 0.15, vRestN.y);
-  float face = 1.0 - smoothstep(0.75, 0.95, vRestN.x) * smoothstep(0.7, 0.9, vModel.x);
-  return top * face;
+float legMarks(){
+  vec2 p = vec2(vModel.x + 0.26 * vModel.y, vModel.y) * vec2(14.0, 16.0);
+  p.x += step(0.0, vModel.z) * 0.29;
+  vec2 cell = floor(p);
+  vec2 center = vec2(0.35 + 0.30 * h3(vec3(cell, 2.1)), 0.38 + 0.24 * h3(vec3(cell, 4.8)));
+  float speck = oval(fract(p) - center, vec2(0.24, 0.18), -0.4);
+  return speck * smoothstep(-0.37, -0.20, vModel.y) * smoothstep(0.12, 0.62, abs(vRestN.z));
 }
-float ellD(vec3 p, vec3 r){ float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-5); }
-// misma boca que en el SDF: 1 dentro de la cavidad
-float mouthInside(){
-  vec3 p = vModel;
-  float m = ellD(p - vec3(0.99, -0.09 + 1.1 * p.z * p.z, 0.0), vec3(0.13, 0.062, 0.175));
-  float lip = p.y - (-0.05 + 1.25 * p.z * p.z);
-  return (1.0 - smoothstep(0.0, 0.009, abs(max(m, lip)))) * step(0.84, p.x);
+float softHeight(){
+  return (n3(vModel * 47.0) - 0.5) * 0.6 + (n3(vModel * 105.0) - 0.5) * 0.25;
 }
-float softHeight(){ return (n3(vModel * 40.0) - 0.5) * 0.6 + (n3(vModel * 110.0) - 0.5) * 0.25; }
 `
 
 type Kind = 'body' | 'gill' | 'fin' | 'eye'
 
 function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
-  mat.customProgramCacheKey = () => 'axo2-' + kind
+  mat.customProgramCacheKey = () => 'axolotl-' + kind
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U)
     let head = ''
@@ -231,57 +270,66 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
     if (kind === 'body') {
       fhead = 'varying vec4 vMask;' + SKIN
       color = `
-        vec3 base = mix(uBody, uBelly, vMask.x);
-        float sp = dots(vModel * 9.5) + dots(vModel * 19.0 + 3.0) * 0.8;
-        base = mix(base, mix(uBody, uGill, 0.55), clamp(sp, 0.0, 1.0) * spotMask() * uSpots * (1.0 - vMask.x * 0.85));
-        base = mix(base, mix(uBody, uGill, 0.45), vMask.y * 0.45);
-        base = mix(base, mix(uBelly, uBody, 0.5), vMask.w * 0.5);
-        // interior de la boca: oscuro y en sombra; lengua rosada abajo y al fondo
-        vec3 mouthIn = mix(uGill, vec3(0.3, 0.04, 0.12), 0.68);
-        vec3 tongue = mix(uGill, vec3(1.0, 0.62, 0.68), 0.35);
-        float yy = vModel.y - 1.1 * vModel.z * vModel.z;
-        float tg = smoothstep(-0.112, -0.13, yy) * smoothstep(0.98, 0.9, vModel.x);
-        vec3 inside = mix(mouthIn, tongue, tg) * mix(0.75, 1.0, tg);
-        base = mix(base, inside, mouthInside());
-        diffuseColor.rgb = base;`
-      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.0018);'
+        float crown = smoothstep(0.02, 0.34, vModel.y) * (1.0 - vMask.x);
+        vec3 base = mix(mix(uBody, uGill, crown * 0.12), uBelly, vMask.x * 0.91);
+        float sp = max(headMarks(), backMarks());
+        sp = mix(sp, legMarks() * 0.72, vMask.w);
+        base = mix(base, mix(uBody, uGill, 0.65), sp * uSpots * (1.0 - vMask.x * 0.77));
+        base = mix(base, mix(uBody, uGill, 0.40), vMask.y * 0.38);
+        float mouth = smoothstep(0.001, 0.010, vMask.z);
+        float tongue = oval(vec2(vModel.z, vModel.y + 0.195), vec2(0.158, 0.041), 0.0);
+        tongue *= smoothstep(0.82, 0.94, vModel.x);
+        vec3 inside = mix(vec3(0.038, 0.004, 0.010), vec3(0.55, 0.032, 0.086), tongue);
+        diffuseColor.rgb = mix(base, inside, mouth);`
+      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.0009);'
       extra = `
-        vec3 Vd = normalize(vViewPosition);
-        float ndv = clamp(dot(normal, Vd), 0.0, 1.0);
-        outgoingLight += mix(uBody, uGill, 0.35) * pow(1.0 - ndv, 2.2) * 0.3;
-        outgoingLight += diffuseColor.rgb * 0.1;
-        outgoingLight += vec3(1.0, 0.99, 0.96) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.6 * (1.0 - vMask.x);`
+        float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        float outside = 1.0 - mouth;
+        outgoingLight = mix(mix(inside, outgoingLight * 0.68, 0.30), outgoingLight, outside);
+        outgoingLight += mix(uBody, uGill, 0.54) * pow(1.0 - ndv, 2.5) * 0.16 * outside;
+        outgoingLight += vec3(1.0, 0.90, 0.91) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.22 * (1.0 - vMask.x) * outside;`
     } else if (kind === 'gill') {
       fhead = 'varying vec4 vGill;'
       color = `
-        vec3 base = mix(uGill * 0.9, mix(uGill, uBody, 0.12), vGill.w * 0.7);
-        base = mix(base, mix(uGill, vec3(1.0, 0.8, 0.85), 0.15), smoothstep(0.85, 1.0, vGill.w) * 0.6);
-        diffuseColor.rgb = base;`
+        float root = smoothstep(0.0, 0.46, vGill.x);
+        vec3 stem = mix(mix(uBody, uGill, 0.34), uGill, root * 0.78);
+        vec3 fringe = mix(uGill * 0.76, mix(uGill, uBody, 0.48), smoothstep(0.22, 1.0, vGill.w));
+        diffuseColor.rgb = mix(stem, fringe, step(0.15, vGill.w));`
       extra = `
-        vec3 Vd = normalize(vViewPosition);
-        float ndv = clamp(dot(normal, Vd), 0.0, 1.0);
-        outgoingLight += uGill * pow(1.0 - ndv, 2.0) * 0.22;`
+        float ndv = max(0.0, dot(normal, normalize(vViewPosition)));
+        outgoingLight += mix(uGill, uBody, 0.28) * pow(1.0 - ndv, 2.2) * mix(0.17, 0.28, vGill.w);`
     } else if (kind === 'fin') {
       fhead = 'varying vec2 vFin;'
       color = `
-        vec3 lilac = vec3(0.82, 0.66, 0.92);
-        vec3 base = mix(mix(uBody, uGill, 0.2), mix(uBody, lilac, 0.38), smoothstep(0.0, 0.9, vFin.x));
-        float vein = 1.0 - smoothstep(0.0, 0.08, abs(fract(vFin.y * 34.0 + vFin.x * 0.6) - 0.5) * 2.0 - 0.9);
-        base = mix(base, mix(uGill, lilac, 0.4), clamp(vein, 0.0, 1.0) * 0.35 * smoothstep(0.05, 0.4, vFin.x));
-        diffuseColor.rgb = base;
-        diffuseColor.a = mix(0.95, 0.6, smoothstep(0.05, 0.9, vFin.x)) + smoothstep(0.93, 1.0, vFin.x) * 0.2;`
-      extra = 'outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.02, 0.55);'
+        float w = vFin.x, u = vFin.y;
+        vec3 root = mix(uBody, uGill, 0.38);
+        vec3 pearl = mix(uBody, vec3(0.46, 0.40, 0.76), 0.66);
+        float tip = smoothstep(0.80, 0.99, u);
+        vec3 base = mix(root, pearl, max(tip * 0.72, smoothstep(0.01, 0.74, w)));
+        float veins = u * 22.0 + 0.58 * w * w + 0.16 * sin(u * 37.0 + w * 3.7);
+        float vein = 1.0 - smoothstep(0.02, 0.18, abs(fract(veins) - 0.5));
+        float taper = smoothstep(0.06, 0.23, w) * (1.0 - smoothstep(0.58, 0.97, w));
+        float edge = smoothstep(0.87, 1.0, w);
+        diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.30), vein * taper * (0.25 + 0.14 * sin(u * 44.0) * sin(u * 44.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBody, vec3(0.81, 0.72, 1.0), 0.65), edge * 0.72);
+        diffuseColor.a = mix(0.75 - tip * 0.24, 0.43, smoothstep(0.0, 0.66, w)) + edge * 0.25;`
+      extra = `
+        float rim = pow(1.0 - max(0.0, dot(normal, normalize(vViewPosition))), 2.5);
+        outgoingLight = mix(outgoingLight, diffuseColor.rgb, 0.58);
+        outgoingLight += diffuseColor.rgb * (rim * 0.12 + smoothstep(0.87, 1.0, vFin.x) * 0.17);`
     } else {
       fhead = 'varying vec3 vEyeL; varying vec3 vEyeF;'
       color = `
-        vec3 d = normalize(vEyeL);
-        float f = dot(d, vEyeF);
-        diffuseColor.rgb = mix(vec3(0.16, 0.09, 0.15), vec3(0.08, 0.04, 0.08), smoothstep(0.6, 0.95, f));`
+        float f = dot(normalize(vEyeL), vEyeF);
+        diffuseColor.rgb = mix(vec3(0.027, 0.013, 0.029), vec3(0.004, 0.003, 0.008), smoothstep(0.33, 0.90, f));`
       extra = `
-        // reflejos "pintados": fijos en pantalla, como en animación
-        float h1 = smoothstep(0.972, 0.982, dot(normal, normalize(vec3(-0.35, 0.5, 0.8))));
-        float h2 = smoothstep(0.992, 0.996, dot(normal, normalize(vec3(0.3, -0.28, 0.9))));
-        outgoingLight = mix(outgoingLight, vec3(1.0), max(h1, h2 * 0.8));`
+        float glint = dot(normal, normalize(vec3(-0.35, 0.53, 0.77)));
+        float reflection = smoothstep(0.890, 0.994, glint);
+        float highlight = smoothstep(0.979, 0.992, glint);
+        float spark = smoothstep(0.996, 0.999, dot(normal, normalize(vec3(0.36, -0.21, 0.91))));
+        outgoingLight += vec3(0.23, 0.20, 0.31) * reflection * reflection;
+        outgoingLight = mix(outgoingLight, vec3(1.0, 0.94, 0.89), max(highlight * 0.92, spark * 0.29) * (1.0 - uBlink));`
+
     }
 
     sh.fragmentShader = sh.fragmentShader
@@ -295,19 +343,19 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
 
 export function makeMaterials(U: AxoUniforms) {
   const body = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.4,
-    sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd6e2'), envMapIntensity: 0.75,
+    roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.38,
+    sheen: 0.51, sheenRoughness: 0.50, sheenColor: new THREE.Color('#ffd6e2'), envMapIntensity: 0.38,
   }), U, 'body')
   const gill = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.62, metalness: 0, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9fb8'),
-    clearcoat: 0.08, envMapIntensity: 0.45,
+    roughness: 0.47, sheen: 0.38, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff9fb8'),
+    clearcoat: 0.16, envMapIntensity: 0.25,
   }), U, 'gill')
   const fin = patch(new THREE.MeshPhysicalMaterial({
     roughness: 0.35, metalness: 0, clearcoat: 0.45, transparent: true, side: THREE.DoubleSide,
-    depthWrite: false, envMapIntensity: 0.8,
+    depthWrite: false, forceSinglePass: true, envMapIntensity: 0.42,
   }), U, 'fin')
   const eye = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5,
+    roughness: 0.17, clearcoat: 0.42, clearcoatRoughness: 0.13, envMapIntensity: 0.28,
   }), U, 'eye')
   return { body, gill, fin, eye }
 }

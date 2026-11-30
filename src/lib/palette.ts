@@ -34,7 +34,7 @@ export interface Skin {
 }
 
 export const SKINS: Skin[] = [
-  { id: 'leucistic', name: 'Rosa', latin: 'Leucístico', note: 'El clásico. Piel casi translúcida, branquias de coral y ojos de tinta.', body: '#F9BCC9', belly: '#FFE7DF', gill: '#EE5D84', spots: 0.9, bg: 'blush' },
+  { id: 'leucistic', name: 'Rosa', latin: 'Leucístico', note: 'El clásico. Piel casi translúcida, branquias de coral y ojos de tinta.', body: '#F8A9C2', belly: '#FFDFC9', gill: '#EA4E81', spots: 0.9, bg: 'blush' },
   { id: 'golden', name: 'Dorado', latin: 'Albino dorado', note: 'Mantequilla al sol. Brilla un poco más cuando trabajas de noche.', body: '#FAD39A', belly: '#FFF4DF', gill: '#F0855A', spots: 0.85, bg: 'butter' },
   { id: 'lavender', name: 'Lavanda', latin: 'Axántico', note: 'Un violeta suave, de atardecer. El favorito de quien se queda hasta tarde.', body: '#CDBCF4', belly: '#F4F0FF', gill: '#8E6AE0', spots: 0.85, bg: 'lilac' },
   { id: 'mint', name: 'Menta', latin: 'Mosaico', note: 'Fresco y moteado. Cada ejemplar tiene un patrón de pecas distinto.', body: '#AEE6D1', belly: '#EFFAF5', gill: '#33AE8C', spots: 0.9, bg: 'aqua' },
