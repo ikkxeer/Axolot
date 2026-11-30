@@ -5,6 +5,7 @@ import { Axolotl, ANCHORS } from './axolotl/Axolotl'
 import { BG_FRAG, BUBBLE_FRAG, BUBBLE_VERT, FULL_VERT, PARTICLE_FRAG, PARTICLE_VERT, POST_FRAG } from './shaders'
 import { scene } from './state'
 import { SKINS } from '../lib/palette'
+import { lenis } from '../lib/smooth'
 
 export type AnchorKey = keyof typeof ANCHORS
 
@@ -44,6 +45,7 @@ export class World {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(this.dprBase)
     this.renderer.autoClear = false
+    this.renderer.localClippingEnabled = true
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: this.coarse ? 2 : 4, type: THREE.HalfFloatType })
 
@@ -115,6 +117,8 @@ export class World {
     this.resize()
     window.addEventListener('resize', this.resize)
     window.addEventListener('pointermove', this.onMove, { passive: true })
+    for (const ev of ['keydown', 'wheel', 'touchstart', 'pointerdown']) window.addEventListener(ev, this.onInput, { passive: true })
+    this.axo.ready.then(() => this.axo.setClip(this.clipPlanes))
     window.addEventListener('pointerdown', this.onDown, { passive: true })
     gsap.ticker.add(this.tick)
     this.ready = this.axo.ready
@@ -133,6 +137,32 @@ export class World {
     this.partMat.uniforms.uDpr.value = dpr
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+  }
+
+  private onInput = () => { scene.lastInput = performance.now() }
+
+  // ── recorte a la ventana de la portada (el ajolote "vive" dentro hasta que escapa)
+  private clipPlanes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()]
+  private updateClip() {
+    const w = window.innerWidth, h = window.innerHeight
+    const big = { l: -w, t: -h, r: w * 2, b: h * 2 }
+    let target = big
+    if (scene.followEl && scene.clip > 0.001) {
+      const r = scene.followEl.getBoundingClientRect()
+      const win = { l: r.left + 1, t: r.top + 42, r: r.right - 1, b: r.bottom - 46 }
+      const k = 1 - scene.clip
+      const e = k * k
+      target = { l: win.l + (big.l - win.l) * e, t: win.t + (big.t - win.t) * e, r: win.r + (big.r - win.r) * e, b: win.b + (big.b - win.b) * e }
+    }
+    const cam = this.camera
+    const at = (x: number, y: number) => new THREE.Vector3((x / w) * 2 - 1, -(y / h) * 2 + 1, 0.5).unproject(cam)
+    const { l, t, r, b } = target
+    const c = at((l + r) / 2, (t + b) / 2)
+    const corners = [at(l, t), at(r, t), at(r, b), at(l, b)]
+    for (let i = 0; i < 4; i++) {
+      const pl = this.clipPlanes[i].setFromCoplanarPoints(cam.position, corners[i], corners[(i + 1) % 4])
+      if (pl.distanceToPoint(c) < 0) pl.negate()
+    }
   }
 
   private onMove = (e: PointerEvent) => {
@@ -193,6 +223,8 @@ export class World {
   private vel = { x: 0, y: 0 }
   private follow = new THREE.Vector2()
   private lastPoke = 0
+  private surprise = 0
+  private sleepK = 0
   private ray = new THREE.Raycaster()
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 
@@ -277,9 +309,19 @@ export class World {
     const facing = Math.cos(g.rotation.y + az)
     if (look) look.x *= facing >= 0 ? 1 : -1
     this.axo.U.uPortrait.value = P.portrait
-    this.axo.setExpression(this.boost > 0.48 ? 'happy' : 'smile')
+    // reacciones: alegría al tocarlo, sorpresa con scroll rápido, sueño por inactividad
+    const v = lenis ? Math.abs(lenis.velocity) : 0
+    if (v > 0.5) scene.lastInput = performance.now()
+    scene.scrollSpeed += (v - scene.scrollSpeed) * (1 - Math.pow(0.01, dt))
+    if (v > 42 && this.surprise <= 0) { this.surprise = 1.1; this.boost = Math.max(this.boost, 0.6) }
+    this.surprise = Math.max(0, this.surprise - dt)
+    const idle = (performance.now() - scene.lastInput) / 1000
+    const asleep = idle > 15 && scene.hide < 0.5
+    this.sleepK += ((asleep ? 1 : 0) - this.sleepK) * (1 - Math.pow(0.2, dt))
+    this.axo.setExpression(this.boost > 0.48 && this.surprise <= 0 ? 'happy' : this.surprise > 0 ? 'surprised' : asleep ? 'sleepy' : 'smile')
     this.applySkin()
-    this.axo.update(dt, t, look, Math.min(1, P.energy + this.boost * 0.9 + scene.turbo * 0.6 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)), Math.max(near * 0.8, this.boost, scene.party), THREE.MathUtils.clamp(turnRate, -3, 3))
+    this.axo.update(dt, t, this.sleepK > 0.5 ? null : look, Math.min(1, P.energy + this.boost * 0.9 + scene.turbo * 0.6 + Math.min(0.4, Math.hypot(this.vel.x, this.vel.y) * 0.25)) * (1 - this.sleepK * 0.85), Math.max(near * 0.8 * (1 - this.sleepK), this.boost, scene.party, this.surprise * 0.9), THREE.MathUtils.clamp(turnRate, -3, 3))
+    this.updateClip()
 
     // capas
     const bu = this.bgMat.uniforms
@@ -341,6 +383,7 @@ export class World {
     window.removeEventListener('resize', this.resize)
     window.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerdown', this.onDown)
+    for (const ev of ['keydown', 'wheel', 'touchstart', 'pointerdown']) window.removeEventListener(ev, this.onInput)
     this.scene3.traverse(object => {
       if (object instanceof THREE.DirectionalLight && object.castShadow) object.shadow.dispose()
     })

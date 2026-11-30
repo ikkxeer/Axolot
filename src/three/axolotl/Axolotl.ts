@@ -148,6 +148,15 @@ export class Axolotl {
 
   private mats: ReturnType<typeof makeMaterials> | null = null
 
+  /** Recorta todas las piezas (y sus sombras) con planos en espacio mundo. */
+  setClip(planes: THREE.Plane[]) {
+    this.pivot.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      for (const mat of [m.material, m.customDepthMaterial].flat()) if (mat) (mat as THREE.Material).clippingPlanes = planes
+    })
+  }
+
   setSkin(c: SkinColors) {
     if (this.mats) {
       this.mats.gill.sheenColor.set(c.gill)

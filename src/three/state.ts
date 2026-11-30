@@ -45,6 +45,11 @@ export const scene = {
   party: 0,
   turbo: 0,
   poke: 0, // cada incremento = el ajolote se agita contento
+  clip: 1, // 1 = el 3D queda recortado dentro de la ventana de la portada; 0 = libre
+  lastInput: performance.now(), // última interacción (para dormirse por inactividad)
+  scrollSpeed: 0, // velocidad del scroll (px/frame, suavizada)
+  pet: 0, // 1 = el sprite vive en la parte baja de la pantalla
+  petFrom: [0, 0] as [number, number], // desde dónde cae al aparecer
 }
 
 if (import.meta.env.DEV) (window as unknown as { __scene: typeof scene }).__scene = scene

@@ -4,6 +4,7 @@ import './lib/eases'
 import Sections from './sections/Sections'
 import { MenuBar, Dock } from './components/Chrome'
 import Loader from './components/Loader'
+import DesktopPet from './components/DesktopPet'
 import { initSmooth, lockScroll } from './lib/smooth'
 import { initExperience, type Experience } from './lib/experience'
 import { World } from './three/World'
@@ -35,6 +36,18 @@ export default function App() {
       document.documentElement.classList.add('no-gl')
     }
     let cancelled = false
+    // si cambias de pestaña, Axo te espera; al volver, se alegra
+    const title = document.title
+    const onVis = () => {
+      if (document.hidden) document.title = 'Axo te espera…'
+      else {
+        document.title = title
+        scene.poke++
+        scene.lastInput = performance.now()
+        window.dispatchEvent(new CustomEvent('axo:say', { detail: '¡Has vuelto!' }))
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
     ;(async () => {
       await document.fonts.ready
       await Promise.all([
@@ -49,6 +62,7 @@ export default function App() {
       setTimeout(() => !cancelled && setReady(true), 400)
     })()
     return () => {
+      document.removeEventListener('visibilitychange', onVis)
       cancelled = true
       exp.current?.destroy()
       world?.destroy()
@@ -68,6 +82,7 @@ export default function App() {
       <canvas ref={canvas} className="gl-scene" aria-hidden="true" />
       <MenuBar />
       <Sections />
+      <DesktopPet />
       <Dock />
       <canvas ref={ink} className="gl-ink" aria-hidden="true" />
       <Loader ready={ready} onDone={onDone} />

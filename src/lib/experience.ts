@@ -53,7 +53,7 @@ export function initExperience(world: World, reduced: boolean): Experience {
   const ctx = gsap.context(() => {
     scene.colA = bg('pink'); scene.colB = bg('pink'); scene.ink = 0
     Object.assign(scene.pose, POSES.inicio)
-    Object.assign(scene, { orbit: 0, turn: 0, pixelA: 0, pixelFade: 1, skinPos: 0, hide: 0, followW: 1 })
+    Object.assign(scene, { orbit: 0, turn: 0, pixelA: 0, pixelFade: 1, skinPos: 0, hide: 0, followW: 1, clip: 1, pet: 0 })
 
     let cur = -1
     const setLabel = (i: number) => {
@@ -107,9 +107,17 @@ export function initExperience(world: World, reduced: boolean): Experience {
             scene.ink = hold(p, 0.06, 0.94)
             scene.origin = ORIGINS[i % ORIGINS.length]
             mixPose(p0, p1, smooth(p))
-            if (id === 'conocelo') scene.followW = 1 - smooth(p)
             if (id === 'pixel') scene.orbit = SPOT_ORBIT[SPOT_ORBIT.length - 1] * (1 - smooth(p))
-            if (id === 'juega') { scene.hide = smooth(p); scene.pixelFade = 1 - smooth(p) }
+            if (id === 'juega') {
+              scene.hide = smooth(p); scene.pixelFade = 1 - smooth(p)
+              // el ajolote pixelado "cae" a tu escritorio y se queda a vivir abajo
+              const want = p > 0.5 ? 1 : 0
+              if (want && !scene.pet) {
+                const c = world.screenOf(world.axo.group.position)
+                scene.petFrom = [c.x, c.y]
+              }
+              scene.pet = want
+            }
             if (id === 'sabores') scene.hide = 1 - smooth(p)
             setLabel(p > 0.5 ? i : i - 1)
           },
@@ -140,6 +148,31 @@ export function initExperience(world: World, reduced: boolean): Experience {
         .to(chars, { yPercent: 0, duration: 1.2, ease: EASE.silk, stagger: 0.022 }, 0.1)
         .to(intro, { y: 0, autoAlpha: 1, duration: 1.1, ease: EASE.silk, stagger: 0.07 }, 0.5)
         .to(chrome, { yPercent: 0, duration: 1, ease: EASE.silk, stagger: 0.1 }, 0.7)
+      // escape: el ajolote vive recortado dentro de la ventana hasta que empiezas a bajar
+      const win = sec.querySelector<HTMLElement>('.hero-win')!
+      let escaped = false
+      const escapeFx = () => {
+        scene.poke++
+        const r = win.getBoundingClientRect()
+        for (let k = 0; k < 2; k++) {
+          const ring = document.createElement('i')
+          ring.className = 'escape-ring'
+          Object.assign(ring.style, { left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px', width: r.width + 'px', height: r.height + 'px' })
+          document.body.appendChild(ring)
+          gsap.fromTo(ring, { scale: 1, autoAlpha: 0.9 }, { scale: 1.35 + k * 0.25, autoAlpha: 0, duration: 1.1 + k * 0.3, delay: k * 0.12, ease: 'power2.out', onComplete: () => ring.remove() })
+        }
+        gsap.fromTo(win, { scaleX: 1.03, scaleY: 0.97 }, { scaleX: 1, scaleY: 1, duration: 0.9, ease: 'elastic.out(1, 0.4)' })
+      }
+      ScrollTrigger.create({
+        trigger: sec, start: 'top top', end: () => '+=' + window.innerHeight * 0.5,
+        onUpdate: (self) => {
+          const p = self.progress
+          scene.clip = 1 - smooth(Math.min(1, Math.max(0, (p - 0.04) / 0.32)))
+          scene.followW = 1 - smooth(Math.min(1, Math.max(0, (p - 0.06) / 0.7)))
+          if (!escaped && p > 0.07) { escaped = true; escapeFx() }
+          if (escaped && p < 0.02) escaped = false
+        },
+      })
       const out = { trigger: sec, start: 'top top', end: 'bottom top', scrub: true }
       gsap.to('.hero-copy', { yPercent: -35, ease: 'none', scrollTrigger: out })
           }
