@@ -51,18 +51,18 @@ export default function Pond() {
 
     const draw = () => {
       // agua con bandas de luz pixeladas
-      ctx.fillStyle = st.sleep ? '#9FB7C9' : '#BFE6E0'
+      ctx.fillStyle = st.sleep ? '#CFC7EA' : '#DDF2EC'
       ctx.fillRect(0, 0, W, H)
-      ctx.fillStyle = st.sleep ? '#A9C0D2' : '#CFF0EA'
+      ctx.fillStyle = st.sleep ? '#D9D2F0' : '#EAF8F3'
       for (let i = 0; i < 6; i++) {
         const y = 10 + i * 13 + Math.round(Math.sin(st.t * 0.8 + i) * 2)
         ctx.fillRect((i * 37 + Math.round(st.t * 6)) % (W + 40) - 40, y, 26, 1)
       }
       // arena y plantas
-      ctx.fillStyle = '#F3D9C0'; ctx.fillRect(0, FLOOR, W, H - FLOOR)
-      ctx.fillStyle = '#E8C6A6'
+      ctx.fillStyle = st.sleep ? '#E4D8E6' : '#F6E9E1'; ctx.fillRect(0, FLOOR, W, H - FLOOR)
+      ctx.fillStyle = st.sleep ? '#D3C4D8' : '#EBD7CB'
       for (let i = 0; i < W; i += 7) ctx.fillRect(i + ((i * 13) % 5), FLOOR + 3 + ((i * 7) % 6), 2, 1)
-      ctx.fillStyle = st.sleep ? '#7FB0A0' : '#8FD3B8'
+      ctx.fillStyle = st.sleep ? '#A79BCB' : '#A6DCC6'
       for (const px of [14, 22, 160, 170, 182]) {
         const hgt = 14 + (px % 9)
         for (let k = 0; k < hgt; k++) ctx.fillRect(px + Math.round(Math.sin(st.t * 1.6 + k * 0.4 + px) * 1.2), FLOOR - k, 2, 1)
@@ -91,7 +91,7 @@ export default function Pond() {
           ctx.fillRect(Math.round(f.x), y, 2, 2)
         }
       }
-      if (st.sleep) { ctx.fillStyle = 'rgba(47,37,66,0.18)'; ctx.fillRect(0, 0, W, H) }
+      if (st.sleep) { ctx.fillStyle = 'rgba(28,20,32,0.06)'; ctx.fillRect(0, 0, W, H) }
     }
 
     const step = (dt: number) => {
@@ -156,11 +156,10 @@ export default function Pond() {
   }, [])
 
   const toggleSleep = () => { const v = !sleeping; setSleeping(v); api.current?.sleep(v) }
-  const bar = (label: string, v: number) => (
-    <div className="pond-stat" key={label}>
-      <span>{label}</span>
+  const meter = (label: string, v: number) => (
+    <div className="pm" key={label}>
+      <span className="pm-head"><span>{label}</span><b>{Math.round(v)}</b></span>
       <i><b style={{ transform: `scaleX(${v / 100})` }} /></i>
-      <span className="pond-num">{Math.round(v)}</span>
     </div>
   )
 
@@ -175,23 +174,27 @@ export default function Pond() {
           ))}
         </span>
       </div>
-      <div className="pond-body">
-        <div className="pond-stage">
-          <canvas ref={cv} width={W} height={H} className="pond-canvas" aria-label="Estanque con el ajolote. Pulsa sobre él para interactuar." />
-          <p className="pond-msg"><b />{msg}</p>
+      <div className="pond-stage">
+        <canvas ref={cv} width={W} height={H} className="pond-canvas" aria-label="Estanque con el ajolote. Pulsa sobre él para interactuar." />
+        <p className="pond-msg"><b className={sleeping ? 'off' : ''} />{msg}</p>
+      </div>
+      <div className="pond-foot">
+        <div className="pond-meters">
+          {meter('Alimento', stats.hunger)}
+          {meter('Ánimo', stats.mood)}
+          {meter('Energía', stats.energy)}
         </div>
-        <aside className="pond-side">
-          <p className="pond-label">Estado</p>
-          {bar('Alimento', stats.hunger)}
-          {bar('Ánimo', stats.mood)}
-          {bar('Energía', stats.energy)}
-          <p className="pond-label">Acciones</p>
-          <div className="pond-actions">
-            <button onClick={(e) => { api.current?.feed(); pop(e) }}>Dar de comer</button>
-            <button onClick={(e) => { api.current?.pet(); pop(e) }}>Interactuar</button>
-            <button onClick={(e) => { toggleSleep(); pop(e) }}>{sleeping ? 'Despertar' : 'Descansar'}</button>
-          </div>
-        </aside>
+        <div className="pond-actions">
+          <button onClick={(e) => { api.current?.feed(); pop(e) }}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="12" r="2" /><circle cx="11" cy="8" r="2" /><circle cx="14" cy="13" r="2" /></svg>Comer
+          </button>
+          <button onClick={(e) => { api.current?.pet(); pop(e) }}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5C4.8 13 3 10.4 3.6 7.6 4.2 5 7.5 4.3 10 7c2.5-2.7 5.8-2 6.4.6.6 2.8-1.2 5.4-6.4 8.9Z" /></svg>Mimo
+          </button>
+          <button onClick={(e) => { toggleSleep(); pop(e) }} aria-pressed={sleeping}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8Z" /></svg>{sleeping ? 'Despertar' : 'Dormir'}
+          </button>
+        </div>
       </div>
     </div>
   )

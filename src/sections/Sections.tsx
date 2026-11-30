@@ -90,14 +90,19 @@ function Meet() {
         <h2 className="h2" data-split="lines">Pensado <span className="hl">al detalle.</span></h2>
       </div>
       <div className="holo-wrap">
-        <dl className="spec">
-          <p className="spec-title">Ficha técnica</p>
-          <div><dt>Modelo</dt><dd>3D en tiempo real</dd></div>
-          <div><dt>Sprite</dt><dd>Pixel art · 46 × 26</dd></div>
-          <div><dt>Animación</dt><dd>Procedural</dd></div>
-          <div><dt>Expresiones</dt><dd>5</dd></div>
-          <div><dt>Pieles</dt><dd>4 variantes</dd></div>
-        </dl>
+        <div className="spec">
+          <div className="spec-head">
+            <span>Ficha técnica</span>
+            <PixelSprite className="spec-sprite" fps={8} />
+          </div>
+          <dl className="spec-grid">
+            <div><dt>Modelo</dt><dd>3D</dd><span>en tiempo real</span></div>
+            <div><dt>Sprite</dt><dd>46×26</dd><span>pixel art</span></div>
+            <div><dt>Expresiones</dt><dd>5</dd><span>gestos sutiles</span></div>
+            <div><dt>Pieles</dt><dd>4</dd><span>variantes</span></div>
+          </dl>
+          <p className="spec-foot"><i />Animación procedural · nunca en bucle</p>
+        </div>
       </div>
       <p className="meet-count"><span data-spot-count>01</span> / 04</p>
       <svg className="spot-lines" aria-hidden="true"><g data-spot-svg /></svg>
