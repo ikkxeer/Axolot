@@ -16,11 +16,20 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color(q.get('bg') ?? '#D3E8F5')
 lightAxolotl(scene, renderer)
 const cam = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 50)
-const az = +(q.get('az') ?? 1), el = +(q.get('el') ?? 0.2), d = +(q.get('d') ?? 5.2)
+const az = +(q.get('az') ?? 0.72), el = +(q.get('el') ?? 0.11), d = +(q.get('d') ?? 5.2)
 cam.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d)
 cam.lookAt(0, 0, 0)
 const axo = new Axolotl()
 scene.add(axo.group)
+axo.U.uPortrait.value = Number(q.get('portrait') ?? (q.has('az') ? 0 : 1))
+if (axo.U.uPortrait.value > 0) {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.ShadowMaterial({ opacity: 0.26 }))
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = -0.487
+  floor.receiveShadow = true
+  scene.add(floor)
+}
+axo.setExpression(q.get('expression') ?? 'smile')
 axo.setSkin(SKINS[+(q.get('skin') ?? 0)])
 let t = +(q.get('t') ?? 1.0)
 axo.ready.then(() => {

@@ -167,8 +167,8 @@ function buildFin() {
       const end = Math.max(0, (u - 0.77) / 0.23)
       const taper = Math.sqrt(Math.max(0, 1 - end * end))
       const height = (side > 0
-        ? 0.326 * smooth(0, 0.64, u)
-        : 0.29 * smooth(0.10, 0.59, u)) * wave * taper
+        ? 0.306 * smooth(0, 0.64, u)
+        : 0.24 * smooth(0.10, 0.59, u)) * wave * taper
       // La base queda dentro de la piel y se une a la mitad opuesta en la punta.
       const root = surface - side * 0.017 * (1 - smooth(0.82, 0.94, u))
       const tip = surface + side * height
@@ -189,7 +189,7 @@ function buildFin() {
 }
 
 function eyeCenter() {
-  const dir = [0.77, 0.105, 0.63]
+  const dir = [0.82, 0.048, 0.615]
   let t = 0
   while (t < 0.65 && sdf(HEAD.x + dir[0] * t, HEAD.y + dir[1] * t, dir[2] * t) < 0) t += 0.001
   const inset = t - 0.019

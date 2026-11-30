@@ -6,13 +6,24 @@ import { makeMaterials, makeUniforms, type AxoUniforms } from './materials'
 
 export interface SkinColors { body: string; belly: string; gill: string; spots: number }
 
+// Cierre de ojos, apertura de boca, curvatura de las comisuras y anchura de boca.
+const expressions = {
+  smile: new THREE.Vector4(0, 1, 0, 1),
+  happy: new THREE.Vector4(0.96, 0.68, 0.048, 0.94),
+  surprised: new THREE.Vector4(0, 1.28, -0.018, 0.37),
+  sleepy: new THREE.Vector4(0.95, 0.085, -0.012, 0.84),
+  puzzled: new THREE.Vector4(0.89, 0.095, -0.060, 0.77),
+}
+
+type Expression = keyof typeof expressions
+
 /** Puntos de interés en espacio del modelo (para etiquetas HTML ancladas al 3D). */
 export const ANCHORS = {
   gills: GILL_TIP.clone(),
   eye: new THREE.Vector3(0.93, 0.14, 0.30),
   smile: new THREE.Vector3(1, -0.11, 0.10),
   tail: new THREE.Vector3(-1.29, 0.31, 0.14),
-  hand: new THREE.Vector3(0.53, -0.39, 0.51),
+  hand: new THREE.Vector3(0.56, -0.43, 0.56),
 }
 
 /**
@@ -25,6 +36,12 @@ export class Axolotl {
   readonly U: AxoUniforms = makeUniforms()
   readonly ready: Promise<void>
   custom = false
+
+  private expression: Expression = 'smile'
+
+  setExpression(name: string) {
+    this.expression = Object.hasOwn(expressions, name) ? name as Expression : 'smile'
+  }
 
   private swimPhase = 0
   private blinkT = 2.5
@@ -85,7 +102,7 @@ export class Axolotl {
     const eyes: THREE.BufferGeometry[] = []
     for (const s of [1, -1]) {
       const g = new THREE.SphereGeometry(1, 40, 28)
-      g.scale(0.058, 0.096, 0.090)
+      g.scale(0.064, 0.103, 0.091)
       g.rotateY(-s * yaw)
       g.translate(ex, ey, ez * s)
       const n = g.attributes.position.count
@@ -96,6 +113,13 @@ export class Axolotl {
     const eyeMesh = new THREE.Mesh(mergeSimple(eyes), mats.eye)
     ANCHORS.eye.set(ex, ey + 0.05, ez)
 
+    body.customDepthMaterial = mats.bodyDepth
+    gills.customDepthMaterial = mats.gillDepth
+    eyeMesh.customDepthMaterial = mats.eyeDepth
+    for (const mesh of [body, gills, eyeMesh]) {
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+    }
     for (const m of [body, fin, gills, eyeMesh]) { m.frustumCulled = false; this.pivot.add(m) }
     this.pivot.position.x = BODY_CENTER_X
     if (import.meta.env.DEV) console.info(`[axolotl] malla en ${Math.round(data.ms)} ms · ${data.body.position.length / 3} vértices`)
@@ -149,6 +173,7 @@ export class Axolotl {
   update(dt: number, time: number, look: { x: number; y: number } | null, energy: number, flare: number, turnRate = 0) {
     const U = this.U
     const M = THREE.MathUtils
+    U.uExpression.value.lerp(expressions[this.expression], 1 - Math.exp(-14 * dt))
     U.uTime.value = time
     this.swimPhase += dt * (2.0 + energy * 3.0)
     U.uSwimPhase.value = this.swimPhase

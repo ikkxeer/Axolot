@@ -10,6 +10,8 @@ export function makeUniforms() {
     uPaddle: { value: 0.6 },
     uTuck: { value: 0 }, // 1 = patas pegadas al cuerpo (nado rápido)
     uBend: { value: 0 }, // curvatura lateral al girar
+    uExpression: { value: new THREE.Vector4(0, 1, 0, 1) },
+    uPortrait: { value: 0 },
     uHeadYaw: { value: 0 },
     uHeadPitch: { value: 0 },
     uHeadRoll: { value: 0 },
@@ -30,9 +32,10 @@ export type AxoUniforms = ReturnType<typeof makeUniforms>
 
 // ─────────────────────────── vértices ───────────────────────────
 const COMMON = /* glsl */ `
-uniform float uTime, uSwim, uSwimPhase, uPaddle, uTuck, uBend, uHeadYaw, uHeadPitch, uHeadRoll, uHeadVel;
+uniform float uPortrait, uTime, uSwim, uSwimPhase, uPaddle, uTuck, uBend, uHeadYaw, uHeadPitch, uHeadRoll, uHeadVel;
 uniform float uGillFlare, uBreath, uGulp, uBlink;
 uniform vec2 uEyeLook;
+uniform vec4 uExpression;
 attribute vec4 aAnim;   // peso cabeza, peso pata, fase, delantera
 varying vec3 vModel;
 varying vec3 vRestN;
@@ -44,8 +47,8 @@ mat3 rX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,
 // cabeza + columna: la onda nace detrás del cuello y crece hacia la cola
 vec3 axoSpine(vec3 p, inout vec3 n){
   float hw = aAnim.x;
-  float yaw = uHeadYaw + sin(uSwimPhase + 1.3) * 0.07 * uSwim;
-  mat3 H = rY(yaw * hw) * rZ((uHeadPitch + sin(uTime * 0.9) * 0.025) * hw) * rX(uHeadRoll * hw);
+  float yaw = uHeadYaw - 0.67 * uPortrait + sin(uSwimPhase + 1.3) * 0.07 * uSwim;
+  mat3 H = rY(yaw * hw) * rZ((0.12 + 0.095 * uPortrait + uHeadPitch + sin(uTime * 0.9) * 0.025) * hw) * rX(uHeadRoll * hw);
   vec3 piv = vec3(0.24, 0.0, 0.0);
   p = piv + H * (p - piv); n = H * n;
 
@@ -53,7 +56,7 @@ vec3 axoSpine(vec3 p, inout vec3 n){
   float body = 1.0 - smoothstep(-1.87, 0.43, x);
   float k = 3.0;
   float ph = x * k - uSwimPhase;
-  float amp = (0.012 + 0.165 * body * body) * uSwim;
+  float amp = (0.012 + 0.145 * body * body) * uSwim;
   float behind = max(0.24 - x, 0.0);
   float lat = sin(ph) * amp + uBend * behind * behind * 0.085;
   float dlat = cos(ph) * amp * k - uBend * behind * 0.17;
@@ -77,7 +80,7 @@ vec3 axoLegs(vec3 p, inout vec3 n){
   float idle = 1.0 - uTuck;
   // hombro: remo cuando pasea, plegado hacia atrás cuando nada rápido
   float lift = (max(0.0, cos(ph)) * 0.3 * uPaddle) * idle + 0.32 * uTuck;
-  mat3 R1 = rY(sin(ph) * 0.42 * uPaddle * idle * side - side * mix(0.75, 0.95, front) * uTuck) * rX(-lift * side);
+  mat3 R1 = rY(-0.27 * uPortrait * front + sin(ph) * 0.42 * uPaddle * idle * side - side * mix(0.75, 0.95, front) * uTuck) * rX(-lift * side);
   vec3 q = aPivot + R1 * (p - aPivot);
   vec3 qn = R1 * n;
   // codo: se dobla con el paso y se estira al plegarse
@@ -100,6 +103,7 @@ vec3 axoLegs(vec3 p, inout vec3 n){
 // ─────────────────────────── fragmento ───────────────────────────
 const FRAG_COMMON = /* glsl */ `
 uniform float uTime, uSpots, uCaustic, uBlink;
+uniform vec4 uExpression;
 uniform vec3 uBody, uBelly, uGill;
 varying vec3 vModel;
 varying vec3 vRestN;
@@ -132,8 +136,8 @@ vec3 bumpN(vec3 N, vec3 pos, float h){
 
 // Centro angular, radios y giro de las manchas de la frente y las mejillas.
 const HEAD_MARKS = [
-  [0.04, 1.08, 0.22, 0.084, 0.04],
-  [0.49, 0.83, 0.21, 0.105, -0.24],
+  [0.04, 1.08, 0.29, 0.099, 0.04],
+  [0.49, 0.83, 0.245, 0.123, -0.24],
   [0.85, 1.07, 0.14, 0.071, 0.24],
   [0.89, 0.55, 0.13, 0.085, 0.49],
   [0.29, 0.61, 0.076, 0.052, -0.26],
@@ -170,16 +174,16 @@ float headMarks(){
 float backMarks(){
   float x = vModel.x;
   float az = atan(abs(vRestN.z), max(0.01, vRestN.y));
-  float width = mix(0.128, 0.20, smoothstep(-1.55, -0.32, x));
+  float width = mix(0.153, 0.20, smoothstep(-1.55, -0.32, x));
   float mark = 0.0;
-  for (int row = 0; row < 3; row++){
+  for (int row = 0; row < 4; row++){
     float r = float(row);
     float s = x * 5.3 + 0.5 * sin(x * 2.6) + r * 0.48;
     vec2 cell = vec2(floor(s + 0.5), r);
     float h = h3(vec3(cell, 2.7));
-    float angle = 0.14 + r * 0.40 + (h - 0.5) * 0.23;
+    float angle = 0.14 + r * 0.38 + (h - 0.5) * 0.27;
     vec2 p = vec2((s - cell.x) * 0.17, (az - angle) * 0.28);
-    vec2 size = vec2(width * (0.23 + h * 0.14), width * (0.15 + h * 0.08));
+    vec2 size = vec2(width * (0.27 + h * 0.14), width * (0.17 + h * 0.09));
     mark = max(mark, oval(p, size, -0.52 + 0.45 * h));
   }
   return mark * (1.0 - smoothstep(0.18, 0.47, x))
@@ -200,7 +204,7 @@ float softHeight(){
 
 type Kind = 'body' | 'gill' | 'fin' | 'eye'
 
-function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
+function patch<T extends THREE.MeshPhysicalMaterial | THREE.MeshDepthMaterial>(mat: T, U: AxoUniforms, kind: Kind) {
   mat.customProgramCacheKey = () => 'axolotl-' + kind
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U)
@@ -220,6 +224,14 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
         vec3 hinge = vec3(0.72, -0.05, 0.0);
         axoP = mix(axoP, hinge + J * (axoP - hinge), jaw);
         objectNormal = normalize(mix(objectNormal, J * objectNormal, jaw));
+        vec3 rest = position;
+        float lipWeight = smoothstep(0.78, 0.88, rest.x)
+          * (1.0 - smoothstep(0.19, 0.32, abs(rest.z)))
+          * (1.0 - smoothstep(0.066, 0.145, abs(rest.y + 0.105)));
+        float sideLip = min(1.0, rest.z * rest.z / 0.035);
+        float seam = -0.096 + 0.034 * sideLip;
+        axoP.y += lipWeight * ((rest.y - seam) * (uExpression.y - 1.0) + sideLip * uExpression.z);
+        axoP.z += lipWeight * rest.z * (uExpression.w - 1.0);
         axoP = axoLegs(axoP, objectNormal);`
       post = 'vMask = aMask;'
     } else if (kind === 'gill') {
@@ -246,20 +258,32 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
       post = 'vFin = aFin;'
     } else {
       head = 'attribute vec3 aCenter; varying vec3 vEyeL; varying vec3 vEyeF;'
-      pre = 'axoP = aCenter + (axoP - aCenter) * vec3(1.0, mix(1.0, 0.1, uBlink), 1.0);'
+      pre = `
+        vec3 rel = axoP - aCenter;
+        vec3 across = normalize(vec3(-0.56 * sign(aCenter.z), 0.0, 0.83));
+        float t = clamp(dot(rel, across) / 0.091, -1.0, 1.0);
+        float closed = max(uBlink * 0.94, uExpression.x);
+        rel.y *= 1.0 - closed;
+        rel.y += clamp(uExpression.z * 0.66, -0.023, 0.032) * (1.0 - t*t) * uExpression.x;
+        axoP = aCenter + rel;`
       post = 'vEyeL = position - aCenter; vEyeF = normalize(vec3(0.32 + uEyeLook.x * 0.35, 0.3 + uEyeLook.y * 0.35, sign(aCenter.z)));'
     }
 
+    const deform = `
+      vec3 objectNormal = vec3(normal);
+      vec3 axoP = position;
+      vModel = position;
+      vRestN = normal;
+      ${pre}
+      axoP = axoSpine(axoP, objectNormal);
+      ${post}`
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + COMMON + head)
+    if (mat instanceof THREE.MeshDepthMaterial) {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', deform + '\nvec3 transformed = axoP;')
+      return
+    }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + head)
-      .replace('#include <beginnormal_vertex>', `
-        vec3 objectNormal = vec3(normal);
-        vec3 axoP = position;
-        vModel = position;
-        vRestN = normal;
-        ${pre}
-        axoP = axoSpine(axoP, objectNormal);
-        ${post}`)
+      .replace('#include <beginnormal_vertex>', deform)
       .replace('#include <begin_vertex>', 'vec3 transformed = axoP;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
 
@@ -277,15 +301,18 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
         base = mix(base, mix(uBody, uGill, 0.65), sp * uSpots * (1.0 - vMask.x * 0.77));
         base = mix(base, mix(uBody, uGill, 0.40), vMask.y * 0.38);
         float mouth = smoothstep(0.001, 0.010, vMask.z);
-        float tongue = oval(vec2(vModel.z, vModel.y + 0.195), vec2(0.158, 0.041), 0.0);
+        float tongue = oval(vec2(vModel.z, vModel.y + 0.165), vec2(0.148, 0.049), 0.0);
         tongue *= smoothstep(0.82, 0.94, vModel.x);
-        vec3 inside = mix(vec3(0.038, 0.004, 0.010), vec3(0.55, 0.032, 0.086), tongue);
+        vec3 inside = mix(vec3(0.038, 0.004, 0.010), vec3(0.81, 0.088, 0.135), tongue);
         diffuseColor.rgb = mix(base, inside, mouth);`
-      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.0009);'
+      normalMod = 'normal = bumpN(normal, -vViewPosition, softHeight() * 0.00039);'
       extra = `
         float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        // Reflejo ancho de una fuente difusa sobre la piel húmeda.
+        float softbox = pow(max(0.0, dot(normal, normalize(vec3(-0.24, 0.48, 0.84)))), 5.0);
+        outgoingLight += vec3(0.33, 0.235, 0.24) * softbox;
         float outside = 1.0 - mouth;
-        outgoingLight = mix(mix(inside, outgoingLight * 0.68, 0.30), outgoingLight, outside);
+        outgoingLight = mix(mix(inside, outgoingLight * 0.70, 0.44), outgoingLight, outside);
         outgoingLight += mix(uBody, uGill, 0.54) * pow(1.0 - ndv, 2.5) * 0.16 * outside;
         outgoingLight += vec3(1.0, 0.90, 0.91) * caustic(vWorld.xz * 2.2 + vWorld.y, uTime * 0.55) * uCaustic * 0.22 * (1.0 - vMask.x) * outside;`
     } else if (kind === 'gill') {
@@ -303,7 +330,7 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
       color = `
         float w = vFin.x, u = vFin.y;
         vec3 root = mix(uBody, uGill, 0.38);
-        vec3 pearl = mix(uBody, vec3(0.46, 0.40, 0.76), 0.66);
+        vec3 pearl = mix(uBody, vec3(0.59, 0.49, 0.78), 0.66);
         float tip = smoothstep(0.80, 0.99, u);
         vec3 base = mix(root, pearl, max(tip * 0.72, smoothstep(0.01, 0.74, w)));
         float veins = u * 22.0 + 0.58 * w * w + 0.16 * sin(u * 37.0 + w * 3.7);
@@ -312,7 +339,7 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
         float edge = smoothstep(0.87, 1.0, w);
         diffuseColor.rgb = mix(base, mix(uGill, uBody, 0.30), vein * taper * (0.25 + 0.14 * sin(u * 44.0) * sin(u * 44.0)));
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBody, vec3(0.81, 0.72, 1.0), 0.65), edge * 0.72);
-        diffuseColor.a = mix(0.75 - tip * 0.24, 0.43, smoothstep(0.0, 0.66, w)) + edge * 0.25;`
+        diffuseColor.a = mix(0.73 - tip * 0.16, 0.54, smoothstep(0.0, 0.66, w)) + edge * 0.25;`
       extra = `
         float rim = pow(1.0 - max(0.0, dot(normal, normalize(vViewPosition))), 2.5);
         outgoingLight = mix(outgoingLight, diffuseColor.rgb, 0.58);
@@ -321,14 +348,15 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
       fhead = 'varying vec3 vEyeL; varying vec3 vEyeF;'
       color = `
         float f = dot(normalize(vEyeL), vEyeF);
-        diffuseColor.rgb = mix(vec3(0.027, 0.013, 0.029), vec3(0.004, 0.003, 0.008), smoothstep(0.33, 0.90, f));`
+        diffuseColor.rgb = mix(vec3(0.019, 0.013, 0.024), vec3(0.004, 0.003, 0.008), smoothstep(0.33, 0.90, f));`
       extra = `
-        float glint = dot(normal, normalize(vec3(-0.35, 0.53, 0.77)));
+        float glint = dot(normal, normalize(vec3(-0.19, 0.46, 0.87)));
         float reflection = smoothstep(0.890, 0.994, glint);
-        float highlight = smoothstep(0.979, 0.992, glint);
+        float highlight = smoothstep(0.978, 0.988, glint);
         float spark = smoothstep(0.996, 0.999, dot(normal, normalize(vec3(0.36, -0.21, 0.91))));
-        outgoingLight += vec3(0.23, 0.20, 0.31) * reflection * reflection;
-        outgoingLight = mix(outgoingLight, vec3(1.0, 0.94, 0.89), max(highlight * 0.92, spark * 0.29) * (1.0 - uBlink));`
+        outgoingLight += vec3(0.22, 0.205, 0.30) * reflection;
+        outgoingLight = mix(outgoingLight, vec3(1.0, 0.94, 0.89), max(highlight * 0.92, spark * 0.29) * (1.0 - uBlink));
+        outgoingLight = mix(outgoingLight, vec3(0.021, 0.009, 0.017), uExpression.x);`
 
     }
 
@@ -343,7 +371,7 @@ function patch(mat: THREE.MeshPhysicalMaterial, U: AxoUniforms, kind: Kind) {
 
 export function makeMaterials(U: AxoUniforms) {
   const body = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.38,
+    roughness: 0.49, clearcoat: 0.16, clearcoatRoughness: 0.38,
     sheen: 0.51, sheenRoughness: 0.50, sheenColor: new THREE.Color('#ffd6e2'), envMapIntensity: 0.38,
   }), U, 'body')
   const gill = patch(new THREE.MeshPhysicalMaterial({
@@ -355,7 +383,8 @@ export function makeMaterials(U: AxoUniforms) {
     depthWrite: false, forceSinglePass: true, envMapIntensity: 0.42,
   }), U, 'fin')
   const eye = patch(new THREE.MeshPhysicalMaterial({
-    roughness: 0.17, clearcoat: 0.42, clearcoatRoughness: 0.13, envMapIntensity: 0.28,
+    specularIntensity: 0.37, roughness: 0.21, clearcoat: 0.19, clearcoatRoughness: 0.13, envMapIntensity: 0.16,
   }), U, 'eye')
-  return { body, gill, fin, eye }
+  const shadow = (kind: Kind) => patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, kind)
+  return { body, gill, fin, eye, bodyDepth: shadow('body'), gillDepth: shadow('gill'), eyeDepth: shadow('eye') }
 }

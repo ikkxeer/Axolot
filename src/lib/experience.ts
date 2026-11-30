@@ -10,11 +10,11 @@ import { CHAPTERS, goTo } from '../components/Chrome'
 
 gsap.registerPlugin(ScrollTrigger, SplitText)
 
-const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.6, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, ...o })
+const P = (o: Partial<Pose>): Pose => ({ x: 0, y: 0, z: 0, ry: -0.6, rx: 0.08, rz: 0, s: 1, az: 0, el: 0.1, dist: 7, energy: 0.35, portrait: 0, ...o })
 
 /** Encuadre del ajolote en cada capítulo (escritorio 16:9; World lo adapta a vertical). */
 const POSES: Record<string, Pose> = {
-  inicio: P({ s: 0.7, ry: -1.02, el: 0.18, energy: 0.22 }),
+  inicio: P({ s: 0.7, portrait: 1, ry: -0.72, el: 0.11, energy: 0.22 }),
   conocelo: P({ x: 0.05, y: -0.14, s: 0.95, el: 0.16, dist: 6.6, energy: 0.2 }),
   pixel: P({ x: 1.15, y: -0.22, s: 1.0, energy: 0.4 }),
   juega: P({ x: -1.4, y: -0.6, s: 0.55, energy: 0.5 }),
@@ -25,7 +25,7 @@ const POSES: Record<string, Pose> = {
 }
 
 const ORIGINS: [number, number][] = [[0.0, -1.2], [-1.4, 0.8], [1.4, 0.7], [-0.4, -1.1], [1.3, -0.9], [-1.5, -0.3], [0.9, 1.0], [0.0, 0.0]]
-const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy']
+const keys: (keyof Pose)[] = ['x', 'y', 'z', 'ry', 'rx', 'rz', 's', 'az', 'el', 'dist', 'energy', 'portrait']
 const mixPose = (a: Pose, b: Pose, t: number) => { for (const k of keys) scene.pose[k] = lerp(a[k], b[k], t) }
 const SPOT_ORBIT = [-0.35, 0.55, 0.95, 1.9]
 
